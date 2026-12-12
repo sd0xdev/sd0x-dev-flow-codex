@@ -91,6 +91,7 @@ test('verification announces each command before execution without claiming a pa
   passReview(root);
   const events = [];
   const result = runVerification(root, {
+    certify: true,
     onStart(item) {
       events.push(['start', item.command]);
       assert.ok(Number.isFinite(Date.parse(item.started_at)));
@@ -105,7 +106,7 @@ test('verification announces each command before execution without claiming a pa
   assert.equal(fs.readFileSync(path.join(root, '.git/progress'), 'utf8'), 'done');
   assert.deepEqual(events, result.evidence.commands.flatMap(item =>
     [['start', item.command], ['result', item.command]]));
-  const status = summarize(result.state);
+  const status = summarize(result.state, { certify: true });
   assert.equal(status.next_action, 'complete');
   assert.equal(status.completion_scope, 'worktree-gates');
   assert.equal(status.task_completion, 'not-assessed');
@@ -135,7 +136,7 @@ test('build-only Node repositories run the build as their project check', (t) =>
   });
   passReview(root);
 
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.equal(result.evidence.commands.at(-1).exit_code, 7);
   assert.equal(result.evidence.commands.at(-1).command, 'npm run build');
@@ -168,7 +169,7 @@ test('verification records successful deterministic evidence', (t) => {
   const root = createRepo();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   passReview(root);
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'pass');
   assert.equal(result.state.gates.verify.status, 'pass');
   assert.equal(result.evidence.commands.length, 3);
@@ -183,7 +184,7 @@ test('verification records a selected command exiting non-zero', (t) => {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   passReview(root);
 
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.equal(result.state.gates.verify.status, 'fail');
   assert.equal(result.evidence.commands.length, 3);
@@ -203,7 +204,7 @@ test('verification fails closed when staged and worktree versions diverge', (t) 
   assert.deepEqual(stagedWorktreeDivergence(root), ['app.js']);
   passReview(root);
 
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.equal(result.evidence.commands.length, 1);
   assert.match(result.evidence.commands[0].command, /divergence/);
@@ -222,7 +223,7 @@ test('verification catches a file recreated after its deletion was staged', (t) 
   assert.deepEqual(stagedWorktreeDivergence(root), ['app.js']);
   passReview(root);
 
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.equal(result.evidence.commands.length, 1);
   assert.match(result.evidence.commands[0].output, /app\.js/);
@@ -238,7 +239,7 @@ test('verification catches a rename source recreated in the worktree', (t) => {
 
   assert.deepEqual(stagedWorktreeDivergence(root), ['app.js']);
   passReview(root);
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.match(result.evidence.commands[0].output, /app\.js/);
 });
@@ -246,7 +247,7 @@ test('verification catches a rename source recreated in the worktree', (t) => {
 test('verification refuses to run before review passes', (t) => {
   const root = createRepo();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  assert.throws(() => runVerification(root), /review pass first/);
+  assert.throws(() => runVerification(root, { certify: true }), /review pass first/);
   assert.equal(refreshState(root).gates.verify.status, 'pending');
 });
 
@@ -257,11 +258,11 @@ test('verification fails when a check mutates the reviewed fingerprint', (t) => 
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   passReview(root);
 
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.equal(result.evidence.fingerprint_changed, true);
   assert.equal(result.state.gates.review.status, 'pending');
-  assert.equal(nextAction(result.state).action, 'review');
+  assert.equal(nextAction(result.state, { certify: true }).action, 'review');
 });
 
 test('verification rejects a retired provider introduced during checks', (t) => {
@@ -270,6 +271,7 @@ test('verification rejects a retired provider introduced during checks', (t) => 
   passReview(root);
   let changed = false;
   assert.throws(() => runVerification(root, {
+    certify: true,
     onResult() {
       if (changed) return;
       changed = true;
@@ -302,7 +304,7 @@ test('policy-only checks cannot certify a code worktree', t => {
   const root = createRepo({ checkScript: null, testScript: null });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   passReview(root);
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'fail');
   assert.match(result.evidence.commands[0].output, /NO CHECKS RUN/);
 });
@@ -315,4 +317,77 @@ test('empty or whitespace Node scripts do not shadow another ecosystem', t => {
   fs.rmSync(path.join(root, 'build.gradle.kts'));
   fs.writeFileSync(path.join(root, 'Gemfile'), '');
   assert.deepEqual(detectCommands(root).commands.at(-1), { command: 'bundle', args: ['exec', 'rspec'] });
+});
+
+test('default verification runs independently and leaves formal evidence untouched', t => {
+  const root = createRepo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const { resolveStatePath } = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/state');
+  const verify = path.resolve(path.dirname(CLI), '../../skills/verify/scripts/verify.js');
+  const call = (...args) => spawnSync(process.execPath, [verify, ...args], { cwd: root, encoding: 'utf8' });
+  const result = call();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /npm run check/);
+  assert.match(result.stdout, /no gate recorded/);
+  assert.equal(fs.existsSync(resolveStatePath(root)), false);
+  assert.match(call('--mode', 'certify').stderr, /review pass first/);
+  assert.equal(call('--mode', 'certify', '--unexpected').status, 1);
+  passReview(root);
+  const before = fs.readFileSync(resolveStatePath(root));
+  assert.equal(call().status, 0);
+  assert.deepEqual(fs.readFileSync(resolveStatePath(root)), before);
+  assert.equal(call('--mode', 'certify').status, 0);
+  assert.equal(refreshState(root).gates.verify.status, 'pass');
+});
+
+test('standalone checks report command failures and concurrent edits without review', t => {
+  const root = createRepo({ checkScript: 'node -e "process.exit(7)"' });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = runVerification(root);
+  assert.equal(result.status, 'fail');
+  assert.equal(result.evidence.commands.at(-1).exit_code, 7);
+  assert.equal(result.state, undefined);
+  const other = createRepo();
+  t.after(() => fs.rmSync(other, { recursive: true, force: true }));
+  const stale = runVerification(other, {
+    onStart() { fs.writeFileSync(path.join(other, 'app.js'), 'newer bytes'); }
+  });
+  assert.equal(stale.status, 'fail');
+  assert.equal(stale.evidence.fingerprint_changed, true);
+});
+
+test('on-demand status observes dirty files and invalidates stale evidence in memory only', t => {
+  const root = createRepo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  passReview(root);
+  const { resolveStatePath } = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/state');
+  const before = fs.readFileSync(resolveStatePath(root));
+  fs.writeFileSync(path.join(root, 'app.js'), 'newer bytes');
+  const result = spawnSync(process.execPath, [CLI, 'status'], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const status = JSON.parse(result.stdout);
+  assert.equal(status.review, 'pending');
+  assert.equal(status.next_action, 'none');
+  assert.equal(status.change_class, 'code-or-config');
+  assert.equal(status.requires_review, false);
+  assert.equal(status.requires_verify, false);
+  assert.deepEqual(fs.readFileSync(resolveStatePath(root)), before);
+});
+
+test('standalone checks also reject a clean checkout changing commits', t => {
+  const root = createRepo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.unlinkSync(path.join(root, 'app.js'));
+  let moved = false;
+  const result = runVerification(root, {
+    onStart() {
+      if (moved) return;
+      fs.writeFileSync(path.join(root, 'new.js'), 'changed');
+      git(root, ['add', 'new.js']);
+      commit(root, 'different tree');
+      moved = true;
+    }
+  });
+  assert.equal(result.status, 'fail');
+  assert.equal(result.evidence.fingerprint_changed, true);
 });

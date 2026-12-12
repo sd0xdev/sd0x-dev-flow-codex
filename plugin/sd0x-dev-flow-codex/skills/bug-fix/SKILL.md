@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: "Diagnose and correct a concrete bug with regression evidence, then complete configured review and deterministic verification. Preserve unrelated user changes."
+description: "Diagnose and correct a concrete bug with regression evidence. Preserve unrelated user changes."
 ---
 
 # Fix a Bug
@@ -9,7 +9,7 @@ Restore the intended invariant using a reproduction or concrete counterexample a
 
 Apply the correction needed for the accepted behavior while preserving unrelated user changes and repository conventions. Avoid speculative cleanup or unrelated features. Add or strengthen behavior-focused regression coverage when feasible; otherwise state the concrete limitation and substitute evidence.
 
-Choose investigation order, edit batches and focused checks according to risk. Complete the configured sd0x primary review and deterministic verification for the final fingerprint; a post-review edit reopens the required gates.
+Choose checks for the affected behavior. Use the read-only `$review-agent` for independent inspection when requested or when risk warrants it. Reassess after fixes without an automatic review loop. Report the evidence and any gaps.
 
 Report the root cause, changed behavior, regression evidence, executed checks and material residual risk. Claim gate completion only from current runtime-recorded evidence.
 

@@ -15,12 +15,11 @@ Do not infer a passed review or verification from files, prose, test output, or 
 
 ## Priority Order
 
-1. A reviewer-unavailable, review-in-progress, findings-remain, reset-required, or stale-fingerprint state points to `$sd0x-dev-flow-codex:remind` or the exact recovery action reported by runtime state.
-2. Code or configuration changes without a clean primary review point to the sd0x review skill using only the configured primary reviewer.
-3. A clean primary review without deterministic evidence points to the default gating the sd0x verify skill mode.
-4. Failed deterministic checks point to the failing command and root-cause work; any fix returns the new fingerprint to primary review.
-5. Passing gates with stale request or documentation evidence point to the bounded update-docs or create-request update workflow.
-6. Passing gates and synchronized delivery evidence point to a commit or pull-request preview only when that matches the user's objective.
+1. Start with the current user objective. A dirty worktree by itself creates no follow-up work.
+2. For implementation changes, recommend checks for uncovered behavior. Suggest the read-only review-agent skill if requested or if risk warrants another perspective.
+3. For failed checks, identify the failing command and a focused way to investigate. Reassess after fixes.
+4. Recommend formal review and verify --certify only for explicit certification or durable closure. Respect existing repository requirements.
+5. Recommend documentation updates or a delivery preview when relevant to the objective.
 
 The independent `$sd0x-dev-flow-codex:test-review` skill is suggested only for an explicit question about test coverage, acceptance-criteria traceability, flakiness, or verification gaps. It is read-only, non-gating, never installed as an agent, never dispatched automatically, and never substitutes for primary review or deterministic verification.
 

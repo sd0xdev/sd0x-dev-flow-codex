@@ -876,7 +876,7 @@ test('closure checks require a fully finalized batch, original command policy, a
   fs.copyFileSync(path.join(root, firstPath), path.join(root, secondPath));
   const subject = dirtySubject(root);
   const evidence = passingClosureEvidence(root, subject);
-  const initial = runVerification(root);
+  const initial = runVerification(root, { certify: true });
   assert.equal(initial.status, 'pass');
   assert.equal(initial.evidence.closure_projection, undefined);
   evidence.verify.evidence = initial.evidence;
@@ -889,7 +889,7 @@ test('closure checks require a fully finalized batch, original command policy, a
     supersedes_record_sha256: null
   }));
   for (const item of pending) applyRequestClosure(root, { pending_record_sha256: item.record_sha256 });
-  assert.throws(() => runVerification(root), /current review pass/);
+  assert.throws(() => runVerification(root, { certify: true }), /current review pass/);
   recordCleanReview(root);
   const finalize = index => finalizeRequestClosure(root, {
     pending_record_sha256: pending[index].record_sha256,
@@ -899,20 +899,21 @@ test('closure checks require a fully finalized batch, original command policy, a
   assert.equal(closureVerificationContext(root, refreshState(root), fullCommands), null);
   finalize(1);
   assert.equal(closureVerificationContext(root, refreshState(root), ['other-command']), null);
-  const result = runVerification(root);
+  const result = runVerification(root, { certify: true });
   assert.equal(result.status, 'pass');
   assert.equal(result.evidence.closure_projection.bindings.length, 2);
   assert.equal(result.evidence.commands.at(-1).command, 'npm run check:closure');
   assert.notEqual(result.evidence.starting_fingerprint, initial.evidence.starting_fingerprint);
   assert.equal(fs.readFileSync(path.join(root, '.git/full-checks'), 'utf8'), 'x');
   fs.writeFileSync(path.join(root, '.git/fail-closure'), 'fail');
-  const failed = runVerification(root);
+  const failed = runVerification(root, { certify: true });
   assert.equal(failed.status, 'fail');
   assert.equal(failed.evidence.commands.at(-1).exit_code, 9);
   fs.rmSync(path.join(root, '.git/fail-closure'));
   const priorRef = evidenceGit(root, ['rev-parse', EVIDENCE_REF]);
   try {
     const drifted = runVerification(root, {
+      certify: true,
       onStart(item) {
         if (item.command === 'npm run check:closure') {
           evidenceGit(root, ['update-ref', EVIDENCE_REF, 'HEAD', priorRef]);
@@ -926,7 +927,7 @@ test('closure checks require a fully finalized batch, original command policy, a
   }
   fs.appendFileSync(path.join(root, 'app.js'), '// implementation change\n');
   recordCleanReview(root);
-  const changed = runVerification(root);
+  const changed = runVerification(root, { certify: true });
   assert.equal(changed.evidence.closure_projection, undefined);
   assert.equal(changed.evidence.commands.at(-1).command, 'npm run check');
   assert.equal(fs.readFileSync(path.join(root, '.git/full-checks'), 'utf8'), 'xx');

@@ -4,31 +4,18 @@
 [![Release](https://github.com/sd0xdev/sd0x-dev-flow-codex/actions/workflows/release.yml/badge.svg)](https://github.com/sd0xdev/sd0x-dev-flow-codex/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](plugin/sd0x-dev-flow-codex/LICENSE)
 
-一套 Codex-native 的工程品質迴圈。它把 review 與 verification 證據綁定到「產生證據的那一份 worktree」；任何檔案變更都會改變 fingerprint，使舊證據立即失效。
+sd0x Dev Flow 讓 Codex 按任務選擇規劃、開發、測試與審查工具。0.6 起，一般問答和唯讀調查不會因其他對話留下的修改收到工程提醒。修完程式也不會自動重開審查。
 
-本專案借鏡 [sd0x-dev-flow](https://github.com/sd0xdev/sd0x-dev-flow) 的 Harness Engineering 原則，以 clean-room 方式重新設計成 Codex plugin。它不逐項翻譯 Claude commands，也不把 Claude hook payload 假設帶進 Codex runtime，而是採用 Codex plugins、hooks、skills、project agents，以及本機 deterministic runner。
+## 怎麼選擇審查和測試
 
-## 為什麼需要它
+| 任務 | 預設行為 |
+| --- | --- |
+| 討論方案、閱讀程式碼 | 直接回答，不掃描工作區來決定是否結束 |
+| 修改小範圍行為 | 依風險選擇測試，可直接跑 `verify` |
+| 跨模組重構、測試有缺口、使用者要求審查 | 可請主機提供的唯讀 `$review-agent` 檢查指定差異，回報可重現的問題 |
+| 明確要求正式驗收或持久化結案 | 使用 `review --certify`，程式變更再執行 `verify --certify`，兩者必須是同一份工作區 |
 
-一般的 agent 工作流很容易把「之前跑過 review」誤當成「目前這份程式已通過 review」。sd0x Dev Flow 將品質證據變成可驗證的狀態，同時讓模型依任務與風險判斷是否繼續：
-
-- 對要宣稱已通過 review 的 dirty worktree，必須有設定檔指定的 primary subagent；預設 primary 是 Codex。
-- 對要宣稱已通過 verification 的 code 或 configuration 變更，必須有 deterministic repository checks 的通過證據。
-- review、verification 與 reviewer evidence 全部綁定同一個 worktree fingerprint。
-- 修正任何檔案後，舊 gate 自動失效；若要再次宣稱 gate 通過，必須重新取得證據。
-- Stop hook 提供 non-blocking advisory，沒有固定重試上限；模型依使用者要求、任務完成度、變更風險與證據可靠度判斷是否繼續 review 或 verification。
-- 未通過同一 fingerprint 的 gate 時，不得宣稱該 sd0x gate 已通過。
-- 若 runtime evidence 需要人工清除，可執行 `$sd0x-dev-flow-codex:reset`，明確重啟目前 worktree 的 gate 流程。
-
-```mermaid
-flowchart LR
-  I[Implement] --> F[Worktree fingerprint]
-  F --> R[Configured primary reviewer]
-  R -->|actionable findings| I
-  R -->|clean| V[Deterministic verification]
-  V -->|failure| I
-  V -->|same fingerprint passed| C[Complete]
-```
+外掛保留編輯前的敏感檔案防護，以及正式審查者的事件記錄。沒有 SessionStart、UserPromptSubmit、PostToolUse 或 Stop Hook。模型以請求和這次實際修改的範圍做判斷，Git 變更清單無法直接識別作者。詳見[設計與取捨](docs/features/model-led-workflow/2-tech-spec.md)。
 
 ## 使用者安裝
 
@@ -59,7 +46,7 @@ codex plugin add sd0x-dev-flow-codex@sd0xdev-marketplace
    $sd0x-dev-flow-codex:setup
    ```
 
-4. 再開一個新的 Codex session，讓 SessionStart 載入 project agents 並正式啟用 gates。
+4. 再開一個新的 Codex session，載入專案指引和正式驗收用的 project agent。
 
 `setup` 會建立 `.codex/sd0x-dev-flow.json`、在 `AGENTS.md` 加入一段受管理內容，並安裝 `.codex/agents/sd0x-codex-primary-reviewer.toml` 。Refresh 時會移除舊的 setup-managed `sd0x-reviewer.toml` 與 `sd0x-test-reviewer.toml` 與 `sd0x-claude-primary-reviewer.toml`，但保留同名的使用者自訂檔、既有使用者指引與其他 custom agents；尚未執行 setup 的 repository 中，hooks 保持 inert。
 
@@ -79,6 +66,8 @@ Claude MCP review 已移除。Legacy `review.provider: "claude"` 會 fail closed
 
 ### 更新與移除
 
+**從 0.5.x 升級時**，更新外掛後，在每個已設定的專案執行 `$sd0x-dev-flow-codex:setup --guidance`，再開新任務。舊版寫入的強制審查指引會留在專案，直到更新管理區塊。這個模式保留區塊外的內容與自訂 agents。用 `doctor` 確認 `managed_guidance.status` 為 `current`。
+
 ```bash
 # 更新 Git marketplace snapshot，再透過 /plugins 更新 plugin
 codex plugin marketplace upgrade sd0xdev-marketplace
@@ -94,17 +83,17 @@ codex plugin remove sd0x-dev-flow-codex@sd0xdev-marketplace
 正式 plugin 提供 86 個 skills；100 個來源 rows 已收斂成 85 個 canonical migration targets，另加 `reset` runtime recovery。以下是最常用的入口：
 
 - `create-request`：建立、更新、批次同步或掃描單一任務 request tickets；以安全 resolver、`Candidate Complete` 邊界與 durable two-phase closure 避免猜測 feature 或偽造完成證據。Closure evidence schema v2 要求每個 Complete AC 至少引用一個 request 外部位置；舊 schema v1 pending 只能稽核並被明確 supersede，不能 fresh apply 或 finalize，但仍可 recovery 已存在的 legacy journal。
-- `feature-dev`：從範圍確認、實作、獨立 review 到 deterministic verification 的完整功能流程。
+- `feature-dev`：依範圍實作、測試，視需要做獨立審查。
 - `bug-fix`：先重現與追查 root cause，再做最小修復與 regression coverage。
-- `review`：執行設定的 Codex/Claude-wrapper primary，記錄 provider- and fingerprint-bound gate。
+- `review`：預設回報審查意見。只有正式驗收才使用指定的 Codex primary。
 - `test-review`：獨立、唯讀且 non-gating 的 test/AC assessment；檢查 coverage、acceptance traceability、flakiness 與 verification gaps，不寫 runtime evidence。
-- `verify`：依 repository 類型選擇 deterministic checks，記錄 verification gate。
-- `remind`：在中斷或 context compaction 後，恢復下一個尚未完成的 gate。
-- `reset`：旋轉 runtime epoch、清除 sd0x gate/reviewer evidence，要求目前 dirty worktree 重新 review。
+- `verify`：直接執行專案檢查，不需先做 review。只有 `--certify` 會記錄 verification gate。
+- `remind`：按需查詢目前工作區的證據，不自動派發任務。
+- `reset`：旋轉 runtime epoch、清除 sd0x gate/reviewer evidence，不會自行啟動下一輪。
 - `doctor`：檢查安裝、runtime、目前 provider 與 gate 狀態；確認本機 allowlisted runner 可執行，並檢查當前 Codex session context。
 - `setup`：為目標 repository 安裝 project guidance 與 reviewer profiles。
 
-Setup 安裝的 managed `AGENTS.md` 採 Anchor / Default / Guidance 契約：exact fingerprint、單一 configured primary、deterministic verification 與 runtime integrity 不可降級；實作路徑、批次、時機、研究深度與 focused checks 則交由模型依 repository facts 自主判斷。Hooks 以 versioned `[SD0X_STATE]` 回報事實，不以固定 choreography 指揮每一步。Doctor 會檢查 managed contract 是否缺漏、過期或損壞。
+若主機沒有提供 `review-agent`，模型應說明審查範圍及限制。日常檢查可以先跑。正式驗收必須有指定 reviewer 的有效結果，修改後不可沿用舊指紋的通過紀錄。
 
 典型請求：
 

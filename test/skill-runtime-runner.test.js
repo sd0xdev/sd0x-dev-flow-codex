@@ -213,7 +213,7 @@ test('doctor reports managed guidance contract drift for enabled projects', (t) 
   fs.writeFileSync(path.join(root, 'AGENTS.md'), `${MANAGED_BLOCK}\n`);
   status = doctor(root, options);
   assert.equal(status.managed_guidance.status, 'current');
-  assert.equal(status.workflow_contract_version, 1);
+  assert.equal(status.workflow_contract_version, 2);
   assert.deepEqual(
     status.checks.find((check) => check.check === 'managed-guidance-current'),
     { check: 'managed-guidance-current', ok: true }
@@ -358,7 +358,7 @@ test('CLI reports script output and preserves failing script exit status', (t) =
   const env = { ...process.env };
   delete env.CODEX_HOME;
   delete env.CODEX_THREAD_ID;
-  for (const [entrypoint, expected] of [['review/provider.js', 0], ['doctor/doctor.js', 1]]) {
+  for (const [entrypoint, expected] of [['review/provider.js', 0], ['doctor/doctor.js', 0]]) {
     const result = spawnSync(process.execPath, [RUNNER, JSON.stringify({
       cwd: root, entrypoint, args: []
     })], { env, encoding: 'utf8' });
@@ -367,7 +367,8 @@ test('CLI reports script output and preserves failing script exit status', (t) =
     assert.equal(output.exit_code, expected);
     assert.equal(output.entrypoint, entrypoint);
     assert.equal(typeof JSON.parse(output.stdout), 'object');
-    if (expected) assert.match(output.stderr, /session-context-missing/);
+    if (entrypoint.startsWith('review/')) assert.match(output.stderr, /session-context-missing/);
+    else assert.equal(output.stderr, '');
   }
   for (const args of [[], ['{bad'], ['{}', '{}'], [JSON.stringify({
     cwd: root, entrypoint: 'review_worktree'

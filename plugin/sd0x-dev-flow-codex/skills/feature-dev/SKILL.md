@@ -1,15 +1,15 @@
 ---
 name: feature-dev
-description: "Implement a coherent feature from its accepted scope through behavior-focused acceptance evidence and configured review/verification gates."
+description: "Implement a coherent feature with behavior-focused tests and risk-based review."
 ---
 
 # Develop a Feature
 
-Deliver the accepted capability from the user's request and repository evidence through acceptance and fingerprint-bound gates. Understand relevant guidance, specifications when present, architecture boundaries, affected behavior and nearby tests. Recover missing context from the conversation and current implementation, choose reversible implementation details, and state material assumptions. A missing formal specification or feature key does not block an otherwise concrete request. Ask only when unresolved choices would materially change the intended outcome or require new authority; continue independent implementation, investigation, and preparatory work while that answer is pending.
+Deliver the accepted capability from the user's request and repository evidence through behavior-focused acceptance checks. Understand relevant guidance, specifications when present, architecture boundaries, affected behavior and nearby tests. Recover missing context from the conversation and current implementation, choose reversible implementation details, and state material assumptions. A missing formal specification or feature key does not block an otherwise concrete request. Ask only when unresolved choices would materially change the intended outcome or require new authority; continue independent implementation, investigation, and preparatory work while that answer is pending.
 
 Choose an implementation plan, edit batches and focused checks according to dependencies and risk. Preserve unrelated user changes and established architecture unless the accepted scope requires a change. Add behavior-focused tests for consequential success, failure and boundary cases; scale testing to the behavior and risk.
 
-Complete the configured primary review, resolve actionable findings, then complete deterministic verification on the same final fingerprint. Any subsequent edit reopens required gates. Do not claim completion from a plan, summary or stale result.
+Choose checks for the affected behavior. Use the read-only `$review-agent` for independent inspection when requested or when risk warrants it. Reassess after fixes without an automatic review loop. Report the evidence and any gaps.
 
 Report delivered behavior, acceptance evidence, executed checks and material residual risk. The compatibility name `codex-implement` maps to this owner and does not create another entrypoint.
 

@@ -32,7 +32,7 @@
       ]
     },
     "bug-fix": {
-      "description": "Diagnose and correct a concrete bug with regression evidence, then complete configured review and deterministic verification. Preserve unrelated user changes.",
+      "description": "Diagnose and correct a concrete bug with regression evidence. Preserve unrelated user changes.",
       "units": [
         "bug-fix/default"
       ]
@@ -128,7 +128,7 @@
       ]
     },
     "doctor": {
-      "description": "Diagnose local plugin installation, real hook activation, reviewer configuration and fingerprint-bound gates through the official read-only runtime entrypoint.",
+      "description": "Diagnose plugin installation, managed guidance and optional review evidence on demand.",
       "units": [
         "doctor/claude"
       ]
@@ -152,7 +152,7 @@
       ]
     },
     "feature-dev": {
-      "description": "Implement a coherent feature from its accepted scope through behavior-focused acceptance evidence and configured review/verification gates.",
+      "description": "Implement a coherent feature with behavior-focused tests and risk-based review.",
       "units": [
         "feature-dev/default"
       ]
@@ -326,13 +326,13 @@
       ]
     },
     "refactor": {
-      "description": "Improve a named structural concern while preserving observable behavior and compatibility. Establish regression evidence and complete required review and verification.",
+      "description": "Improve a named structural concern while preserving behavior and checking compatibility.",
       "units": [
         "refactor/default"
       ]
     },
     "remind": {
-      "description": "Inspect current sd0x runtime status and resume the required review, recovery, or verification action. Existing scoped reset authorization remains valid.",
+      "description": "Summarize worktree evidence on request without starting a review or verification loop.",
       "units": [
         "remind/default"
       ]
@@ -356,11 +356,11 @@
       ]
     },
     "reset": {
-      "description": "Reset current sd0x review and verification evidence under explicit user authorization, preserving worktree bytes. Corrupt runtime state is quarantined and requires new session activation.",
+      "description": "Reset formal review and verification evidence under explicit user authorization, preserving worktree bytes.",
       "units": []
     },
     "review": {
-      "description": "Review changes: default closes the worktree gate; fast (quick diff), full, branch, and deep return reports.",
+      "description": "Inspect scoped changes with the host review-agent. Default to findings. Reserve formal primary review for explicit certification.",
       "units": [
         "review/branch",
         "review/deep",
@@ -494,7 +494,7 @@
       ]
     },
     "update-docs": {
-      "description": "Update existing documentation where current code proves drift, preserving feature scope and user-authored context. Any edit remains subject to current fingerprint review requirements.",
+      "description": "Update existing documentation where current code proves drift, preserving feature scope and user-authored context.",
       "units": [
         "update-docs/default"
       ]
@@ -506,7 +506,7 @@
       ]
     },
     "verify": {
-      "description": "Run fingerprint-bound verification after review, or explicitly requested non-gating fast/precommit checks.",
+      "description": "Run deterministic project checks independently. Explicit --certify records evidence after primary review. Fast and precommit are optional modes.",
       "units": [
         "verify/default",
         "verify/fast",

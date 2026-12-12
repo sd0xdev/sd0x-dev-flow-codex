@@ -2,9 +2,9 @@
 
 <!-- sd0x-skill-migration-boundary:v2 live=plugin/sd0x-dev-flow-codex/skills legacy-packs=migration/packs staging=migration/staging candidates=migration/candidates -->
 
-> 最後校準日期：2026-09-05
+> 最後校準日期：2026-12-12
 > 最新來源盤點：2026-09-30，`sd0x-harness` `5.0.0` / `7805e98`；[差異與跟進順序](../migration/upstream-evolution-2026-09-30.md)僅為盤點，未全數移植。`4.6.2` / `04e8a5e` 與更早的快照、歷史 inventory 保留。
-> Codex 版本：`sd0x-dev-flow-codex` `0.5.6`
+> Codex 版本：`sd0x-dev-flow-codex` `0.6.0`
 
 本文件是後續開發的主要上下文入口。目標不是重述所有程式碼，而是保存最容易在跨 task、換開發者或 context compaction 後遺失的設計決策、執行邊界與驗證方式。
 
@@ -65,7 +65,7 @@ git status --short
 CODEX_HOME="$PWD/.codex-dev-home" codex
 ```
 
-第一次啟動隔離環境時，先以 `/hooks` trust plugin hooks，再開一個新 task。只有新 task 的 `SessionStart` 才會正式啟用本專案的 auto-loop。
+第一次啟動隔離環境時，先以 `/hooks` 檢查需要的 Hook。從 0.5.x 更新後執行 `$sd0x-dev-flow-codex:setup --guidance`，開新任務以載入精簡後的專案指引。
 
 > Git 交接警告：截至 2026-07-10，這個 repository 的初始 Codex 實作仍有大量 working-tree/untracked 檔案。它們存在於目前機器不代表已存在於 remote；跨機器或交給其他人前，必須確認指南、plugin payload、tests 與 scripts 都已進入可取得的 commit 並 push。
 
@@ -75,13 +75,10 @@ CODEX_HOME="$PWD/.codex-dev-home" codex
 
 保留 Claude 版真正有價值的工程不變量：
 
-1. 實作者不能自行證明自己的變更正確。
-2. Review 與 verification 必須綁定同一份實際 worktree。
-3. 任何修正都會使舊證據失效並重新進入 review。
-4. Fingerprint-bound gates 必須持續保存真實狀態；Stop 只提供 non-blocking advisory，由模型依任務完整度與風險判斷是否繼續，並提供使用者明確操作的 reset 以處理 stale runtime evidence。
-5. deterministic checks 的結果優先於模型口頭宣稱。
-6. Plugin 安裝後不能自動干預所有 repository，必須由專案 opt in。
-7. Hook 應提供可驗證的 runtime facts；模型在不可降級的 Anchors 內自行選擇路徑、批次、時機與深度。
+1. 模型依任務決定測試與審查時機。工作區有其他修改時，問答和唯讀調查保持安靜。
+2. 一般檢查獨立執行。按需請主機提供的唯讀 `$review-agent` 檢查明確標的。
+3. 正式驗收綁定指定 primary、實際命令結果與相同指紋。變更後舊證據失效，不自動重審。
+4. 只有專案選用時才執行編輯防護與正式審查記錄。
 
 ### 非目標
 
@@ -106,7 +103,7 @@ CODEX_HOME="$PWD/.codex-dev-home" codex
 - 86 個 skills：`architecture`、`architecture-advice`、`ask`、`best-practices`、`brainstorm`、`bug-fix`、`bump-version`、`check-coverage`、`code-explore`、`code-investigate`、`contract-decode`、`create-pr`、`create-request`、`de-ai-flavor`、`debug`、`deep-explore`、`deep-research`、`dep-audit`、`dev-security-audit`、`doc-refactor`、`doc-review`、`doctor`、`epic-merge`、`explain`、`feasibility-study`、`feature-dev`、`feature-verify`、`fp-brief`、`generate-runner`、`git-investigate`、`git-profile`、`issue-analyze`、`jira`、`load-pr-review`、`merge-prep`、`necessity-audit`、`next-step`、`obsidian-cli`、`op-session`、`orchestrate`、`plan-review`、`portfolio`、`post-dev-recap`、`post-dev-test`、`pr-comment`、`pr-review`、`pr-summary`、`pre-pr-audit`、`project-audit`、`project-brief`、`push-ci`、`readme-i18n-sync`、`recap-ask`、`recap-doc`、`refactor`、`remind`、`repo-intake`、`req-analyze`、`request-tracking`、`reset`、`review`、`review-spec`、`risk-assess`、`runbook`、`safe-remove`、`security-review`、`seek-verdict`、`setup`、`sharingan`、`simplify`、`skill-health-check`、`smart-commit`、`smart-rebase`、`statusline-config`、`tech-brief`、`tech-spec`、`test-deep`、`test-gen`、`test-health`、`test-review`、`ui-first-principles`、`update-docs`、`update-readme`、`verify`、`watch-ci`、`zh-tw`。
 - 0 個 bundled MCP server。本機 `scripts/runtime/runner.js` 執行 13 個 allowlisted scripts；Codex shell 提供當前 session context，原生 configured primary 負責 review。
 - 1 個 project-scoped reviewer profile：Codex primary，預設繼承 parent model／reasoning effort。
-- Session、prompt、edit、subagent 與 Stop lifecycle hooks。
+- PreToolUse 只處理 apply_patch。SubagentStart 和 SubagentStop 只處理指定的正式審查者。
 - Fingerprint state machine、deterministic verification、project setup、doctor 與 dev-link tooling。
 
 85 個 canonical migration targets 全數位於 distributable payload；`reset` 是額外的 runtime recovery skill。新增能力仍必須符合第 13 節的選擇準則。
@@ -157,20 +154,9 @@ sd0x-dev-flow-codex/
 
 ### 5.1 Event adapter
 
-入口：`plugin/sd0x-dev-flow-codex/scripts/runtime/hook.js`
+`scripts/runtime/hook.js` 先判斷事件，再讀取專案選用設定。舊版的開場、提示、工具執行後與結束事件直接忽略，不讀 Git、不注入狀態。編輯檢查由 `worktree.js` 解析目標，正式審查由 `state.js` 管理證據。
 
-責任：
-
-- 讀取 Codex hook JSON input。
-- 檢查 project opt-in 與 SessionStart activation。
-- 將事件轉交給 worktree/state functions。
-- 回傳 Codex 支援的 hook JSON shape。
-
-不要把 gate business logic 複製進 hook handler。State transition 應留在 `state.js`，worktree 計算應留在 `worktree.js`。
-
-`scripts/runtime/workflow-contract.js` 是 instruction contract 的單一 owner。它定義 versioned closed Anchor register、Defaults、Guidance、managed `AGENTS.md` renderer、drift inspection，以及 `[SD0X_STATE]` factual envelope。Setup、doctor 與 hooks 都消費這份 contract，不各自維護規則副本。
-
-Anchors 鎖定 exact fingerprint、修改後 freshness、Declaring/Summary/Fixing 與 evidence 的差異、configured-primary-only authority、deterministic verification、runtime integrity 與 gate supremacy。Defaults 把 reversible path、batching、timing、investigation depth 與 focused checks 交由模型依 repository facts 判斷；一般不確定性不要求停下來問人。偏離 Default 只有在影響結果、風險或使用者預期時才簡述依據，不要求固定格式；說明不是 evidence，也不能降低 Anchor。使用者自訂的 `AGENTS.md` 內容保留在 managed markers 外，可 refine managed Defaults/Guidance；這是 managed workflow 內部的優先關係，不改變平台指令層級。
+`scripts/runtime/workflow-contract.js` 產生 v2 的 AGENTS.md 管理區塊。Setup 只替換界標之間的內容，doctor 會偵測缺漏、過期與損壞。已有專案須更新該區塊才能解除舊的強制流程。
 
 上下文恢復也是 Default：feature resolver 回傳 null、多個相關文件、缺少正式 requirements／tech spec，先從當前任務、既有對話與 repository 證據研究。模型可選可逆的名稱、文件位置、mode 與合理預設，再將推定 key／path 交回 canonical resolver 驗證；不能略過 explicit conflict、containment rejection 或覆寫不相關內容。已能支持的分析、草稿與獨立工作持續交付，未知與未核准狀態明列；只在剩餘歧義會實質改變目標或缺少必要操作授權時詢問，並只暫停依賴該決定的步驟。文件缺失本身不再是 `Need Human` checkpoint。
 
@@ -190,7 +176,7 @@ Fingerprint 包含：
 
 Git 的 standard ignore rules 適用於 untracked files；此外 fallback walker 只內部忽略 `.git/` 與 state directory `.sd0x/`。不要硬編碼忽略已追蹤的 `dist/`、`vendor/` 或 `target/`，因為它們可能是 repository 刻意追蹤的輸出。若 Git-ignored local input 會影響行為，native check 必須明確驗證它，不能假設 fingerprint 會涵蓋。
 
-分類規則：
+以下分類只適用於明確要求的正式驗收：
 
 - Docs-only：`.adoc`、`.md`、`.mdx`、`.rst`、`.txt`，只要求 review。
 - Code/config/other：要求 review，之後要求 verify。
@@ -217,29 +203,8 @@ $(git rev-parse --git-path sd0x-dev-flow-codex/runtime-state.json)
 - Legacy Claude config 必須經 setup 轉為 Codex；v10 更換 epoch 並清除舊 current evidence，不能沿用 external results。
 - 任一 reviewer 對目前 fingerprint 記過 findings 後會保持 blocking；後續同 fingerprint 的 clean result 不得覆蓋。只有 worktree edit 產生新 fingerprint，或使用者明確執行 `$sd0x-dev-flow-codex:reset`，才能清除。
 - Review pass 要求目前 fingerprint 的 Codex start ledger 都已終局；pass 或 verify pass 後才到達的同 fingerprint finding 會原子撤銷 review、清除 verify，讓 workflow 回到 review-findings-remain。
-- Review/verify pass 後若又啟動同 fingerprint reviewer，`nextAction` 會在 start ledger 清空前回到 review-in-progress；Stop advisory 會揭露此狀態，clean terminal result 會恢復既有 pass eligibility。
-- Reviewer 在舊 fingerprint 啟動、期間 worktree 被修改，其 Stop 不可計入新 fingerprint。
-- Runtime 同時追蹤多個 activated session；既有 session 的 resume／compact 不會停用其他 session。
-- Session activity 會更新 `updated_at`；超過 30 天未觀察到 hook activity 的 session 會從 runtime state pruning，之後仍可由新的 SessionStart 重新啟用。
-- Enabled 但 inactive 的 session 預設 fail closed。Setup 只有在 opt-in config 或 managed reviewer agents 實際建立／更新時，才於 Git metadata／`.sd0x` 寫入正向 setup-deferral marker，並在 setup JSON result 回傳一次性 nonce；只有攜帶匹配 nonce 的該次 `exec_command` PostToolUse 能把 marker 綁到自己的 session，再由同一 session 的 Stop 原子消耗一次。其他 inactive/active session 都不能認領或使用它，active session 仍照常 gate。SessionStart lock/runtime error 另有 0600、session-hash activation-failure marker，primary metadata 失敗時 fallback 至 `.sd0x`；即使兩處都失敗，inactive default 仍會阻擋。
-- Auto-loop 沒有固定 round 或 continuation 上限；Stop 不再強制 continuation，而是回傳 `continue: true` advisory。模型可依使用者意圖與風險結束互動，但未通過的 gate 仍保持 pending/failed，且不得宣稱通過。
-- `reason: reviewer-unavailable` 同樣使用 `continue: true`；failed gate 與 stale ledger 會保留到 user-authorized reset 或真正 fingerprint change。
-- 使用者明確執行 `$sd0x-dev-flow-codex:reset` 時，runtime 會保留可信 state 的 active sessions 與 worktree、rotate runtime epoch、清除 review／verify gates 及 reviewer evidence，並讓 dirty worktree 立即回到 review-required；reset 前啟動而在 reset 後完成的 reviewer evidence 不得寫回，reset 也不能繞過 gate。若 state 已損壞，reset 會先把原始 bytes 移到同目錄的 `.corrupt.*` quarantine；不可信的 sessions 不會保留，必須重新 SessionStart。
-
-```mermaid
-stateDiagram-v2
-  [*] --> Clean
-  Clean --> ReviewRequired: worktree changes
-  ReviewRequired --> ReviewRequired: findings or edit
-  ReviewRequired --> VerifyRequired: configured primary clean
-  VerifyRequired --> ReviewRequired: verification causes edit
-  VerifyRequired --> Complete: deterministic checks pass
-  Complete --> ReviewRequired: any new edit
-  ReviewRequired --> ReviewRequired: model chooses continuation
-  VerifyRequired --> VerifyRequired: model chooses continuation
-  ReviewRequired --> ReviewRequired: explicit reset
-  VerifyRequired --> ReviewRequired: explicit reset
-```
+- `status` 和 doctor 在記憶體比對目前指紋，不覆寫其他對話的紀錄。一般輸出為 `completion_scope: worktree-observation` 和 `next_action: none`。審查、驗證欄位只代表正式證據。尚無紀錄時不催促使用者。
+- 正式驗收時 `certificationAction` 區分進行中、仍有問題及驗證失敗等狀態。使用者授權的 reset 旋轉 epoch，清除正式證據並隔離損壞的資料。下一次要驗收時需開新 round。
 
 ### 5.4 Deterministic verification
 
@@ -258,9 +223,7 @@ Unborn repository 使用 cached diff。之後按 project type 選擇：
 - Go：`go test ./...`。
 - Rust：`cargo test`。
 
-Evidence 記錄 command、exit code、duration、截斷後 output，以及 runner 前後 fingerprint。Generic gate CLI 不能寫入 verify pass；只有 deterministic runner 可以。Verify command 若修改 worktree，runner 會記錄 fail、原 review fingerprint 失效，下一步必須回到 review。
-
-CLI 在每個命令啟動前輸出命令與開始時間，結束後才輸出結果；開始訊息不代表完成，也不提供虛構的進度百分比。`status` 與 hook facts 明確帶有 `completion_scope: "worktree-gates"`、`task_completion: "not-assessed"`。因此 `next_action: "complete"` 只表示工作樹所需 gates 已滿足；安裝、當前 session 啟用、CI 或發布仍依使用者要求與各自的實測結果判斷。
+一般 verify 不讀寫 gate，執行前後指紋有異或命令失敗就回傳非零。明確使用 `verify --certify` 才先要求同指紋的正式審查，並記錄命令、exit code、duration、截斷後的 output 與前後指紋。Generic gate CLI 不能寫入 verify pass。CLI 在每個命令執行前顯示命令與開始時間。
 
 專案可明確提供 `check:closure`，定義只變更結案文件時的檢查。只有最新 durable closure 完整覆蓋同一批 request、目前 bytes 等於 runtime 核准 proposal、非 request projection 未變，且原始完整 command plan 確實通過時，runner 才會選擇此 script。新 fingerprint 仍必須先通過 primary review，並實際執行 whitespace 與 closure checks；新的 gate evidence 同時記錄原始驗證與 closure bindings。缺少條件時使用完整檢查；evidence 損壞則報錯。執行期間 fingerprint 或 evidence ref 改變、或 closure check 失敗，都不能得到 pass。
 
@@ -268,59 +231,28 @@ CLI 在每個命令啟動前輸出命令與開始時間，結束後才輸出結�
 
 Verifier 會同時執行 cached 與 HEAD/worktree whitespace checks。若同一路徑在 index 與 working tree 版本分歧，tests 只能執行 working copy、無法證明 staged blob，因此先留下 deterministic fail evidence，要求先統一兩層內容再驗證。
 
-## 6. Hook lifecycle 與 activation boundary
+## 6. Hook 與專案升級
 
-Project opt-in 檔案：
+| 事件 | 觸發條件 | 效果 |
+|---|---|---|
+| PreToolUse | 專案已啟用且工具為 apply_patch | 阻止修改敏感目標，不掃描整個工作區 |
+| SubagentStart / SubagentStop | 已開啟正式 round，且指定 reviewer、工作區指紋和 thread 相符 | 記錄開始及終端結果，缺少輸出不授予通過 |
 
-```text
-.codex/sd0x-dev-flow.json
-```
+0.6 移除 SessionStart、UserPromptSubmit、PostToolUse 與 Stop。既有 setup nonce 和 session 清單不再用來啟動工作。任務歸屬依使用者要求和本輪變更判斷，沒有提示詞分類或背景輪詢。日常 review-agent 的輸出不進正式紀錄。
 
-Setup 寫入唯一 Codex provider：
+既有專案更新外掛後，執行 `setup --guidance` 取代舊管理區塊。需要安裝或更新審查者時才使用完整 setup。開新任務，依第 9 節審閱變更的 Hook。使用 doctor 確認管理區塊和安裝狀態。回退時安裝 0.5.6，重新執行該版 setup 並開新任務。
 
-```json
-{
-  "schema_version": 1,
-  "enabled": true,
-  "review": { "provider": "codex" }
-}
-```
-
-只接受 `codex`；legacy Claude config 會明確 fail closed，setup 才遷移。Template 預設繼承主工作階段模型與思考程度。
-
-必須同時符合以下條件，hooks 才正式接管：
-
-1. Config `enabled: true`。
-2. 目前 task 的 SessionStart 已看到這份 config。
-3. Plugin hook 已經由使用者 trust。
-
-這個邊界是刻意設計：setup 在當前 task 才建立 custom agents 時，不應立刻要求尚未被 session discovery 載入的 reviewers。Setup task 會放行；下一個 task 才啟用。
-
-| Event | 目前行為 |
-| --- | --- |
-| `SessionStart` | 消耗 setup-deferral marker、記錄 session、refresh snapshot，並以 authority facts 與 `[SD0X_STATE]` 注入目前 gate 狀態；失敗時留下 activation marker，且 inactive default 維持 fail closed。 |
-| `UserPromptSubmit` | gate 未完成時輸出 versioned factual state；由模型決定 reversible choreography。 |
-| `PreToolUse` | 在 session activation 判斷前解析 Codex `apply_patch` command，讓 inactive/setup-deferred session 也一律阻擋 protected paths；拒絕舊 task 的 retired Claude tool；不再登記 external review identity。 |
-| `PostToolUse` | Edit tool 會 refresh fingerprint 並輸出不含路徑的 factual envelope；不接受 Claude MCP result 作為 review evidence。 |
-| `SubagentStart` | 記錄 reviewer id/type/fingerprint，注入 reviewer focus。 |
-| `SubagentStop` | 同 fingerprint、有 matching start 且有非空 terminal assistant message 才記錄 outcome；第一次無輸出會要求 continuation，續跑後的 terminal result 仍可記錄。 |
-| `Stop` | 缺 review/verify 時回傳 `continue: true`、`[SD0X_STATE]` 與 non-blocking advisory；模型擁有是否及如何繼續的選擇，runtime facts 與 exact-fingerprint gate authority 不變。Session activation/runtime-state failure仍 hard-block。 |
-
-Persistent collaboration agent 不會重新觸發 per-run `SubagentStart`/`SubagentStop`。Review skill 因此在每輪 dispatch 前執行 `round.js begin`，gate pass 前執行 `round.js import`；begin 會在 native started ledger 登記一個 primary round owner，使 existing review/verify pass 暫時失效並回到 `review-in-progress`，且同 fingerprint/epoch 的 active marker 不能被第二次 begin 覆蓋。clean commit closure 另由 `commit-review-begin` 建立 `fingerprint=clean` 的 subject-bound round；marker 保存 canonical commit subject hash，dispatch prompt 與 terminal result 都必須帶相同 `Commit-Subject-SHA256`，attestation 再把 primary start binding 持久化到 ledger review blob。此路徑目前只接受 Codex provider；其他 provider 不具 current review authority。即使 transcript adapter unavailable，round owner 也會保留，之後只能由相符 native `SubagentStop` 終結。Marker schema v4 與 runtime state schema v10 明確退休 v8 的雙 reviewer gate evidence。Marker lock 記錄 process owner，只回收 dead owner 或超過 grace period仍沒有有效 owner的殘留 lock，絕不因 age 回收確認存活的 owner。Reset 以 runtime epoch 讓未完成 marker 失效；下一個 begin 會在 marker lock 內退休 stale marker，沒有 active round owner 時也會 quarantine malformed marker，再建立新的 adapter 或 native-fallback round，舊 result 不能重放。Adapter 只補足這個 Codex event transport 差異；原生 hooks 仍是首選，transcript 未提供或格式不符時不會降級成 parent prose evidence。Codex 官方將 transcript JSONL 視為非穩定介面，因此任何格式更新都必須新增明確 adapter version 與 wire-format fixtures，不能寬鬆猜測欄位。
-
-Protected paths 目前包含 `.env*`、`.git/`、SSH private-key names、credentials/secrets config 與 private-key formats；`.env.example`、`.env.sample`、`.env.template` 允許修改。
-
-Hook interception 只是 workflow guardrail。Shell 或其他等價路徑可能繞過它，真正安全邊界仍是 filesystem permissions、secret management 與 repository policy。
+編輯防護不攔截所有 shell 寫入，實際安全邊界仍是檔案權限、機密管理和專案政策。
 
 ## 7. Review workflow
 
-`skills/review/SKILL.md` 與 `review/references/review-theory.md` 是現行操作入口。
+一般 review 由模型依任務選定標的，透過主機的 `$review-agent` 取得唯讀意見。若主機缺少此技能，明確說明限制。以下步驟僅適用明確要求的 `review --certify` 或持久化結案。
 
 1. 用 allowlisted runner 執行 provider、snapshot、round begin，綁 exact fingerprint、runtime epoch 與 transcript boundary。
 2. Dispatch 唯一 `sd0x_codex_primary_reviewer`。Profile 不指定 model 或 effort；預設使用目前 parent 的兩個設定。若 host-wide `[agents]` defaults 會覆蓋 parent，明確傳入實際 parent model 與 effort，不能猜測或僅指定 model。明確使用者 override 才能改變預設。
 3. Reviewer 唯讀，涵蓋完整變更集合與其行為影響，自行決定需要的 callers/tests/specs 與探索深度；P0/P1/P2 全部阻擋。新 fingerprint 必須重新判斷，已建立的上下文知識可重用，舊 clean verdict 不可重用。
 4. 等待 terminal result，執行 round import，再以 gate wrapper 記錄結果；parent prose、MCP review 或替代 agent 都没有 gate authority。
-5. 有 finding 就修正、取得新 fingerprint、重新 review；clean 後 deterministic verify。Unavailable/cancelled 以 `findings: 0`、`reviewer_failure: true` 記錄 fail，不能在同 fingerprint 自動替換或重試；範圍內既有使用者 reset 授權即足夠，未授權才詢問。process restart 本身不會清除 failed gate 或 stale ledger。
+5. 回報具體發現，由呼叫端判斷後續修正。正式程式驗收以 `verify --certify` 記錄結果。無有效審查證據時維持未通過。
 
 `test-review` 是獨立 non-gating assessment。Review 停滯時先根據具體 finding 診斷、採取 bounded adjustment 並記錄結果；不能用 round cap 或 deferred P2 取得 pass。
 
@@ -388,6 +320,7 @@ npm run dev:unlink        # user home
 
 | 修改內容 | 即時生效 | 需要重建 overlay | 需要新 task | 需要 `/hooks` re-trust | 需要 rerun setup |
 | --- | --- | --- | --- | --- | --- |
+| 管理區塊產生器 | setup 後 | 否 | 是 | 否 | 是，使用 `--guidance` |
 | 既有 runtime `.js` | 下一次 script/hook 執行 | 否 | 通常否 | 否 | 否 |
 | 既有 `SKILL.md` | 否 | 是 | 是 | 否 | 否 |
 | 新增 skill/resource file | 否 | 是 | 是 | 否 | 視情況 |
@@ -421,7 +354,7 @@ User-level 模式則使用同名的 `dev:unlink`、`dev:link`、`dev:status`。�
 CODEX_HOME="$PWD/.codex-dev-home" npm run migration:alias:probe
 ```
 
-Probe 以 ownership lock 把 `test/fixtures/alias-capability/` manifest 指向的測試 skill 暫放到 ignored `.codex-dev-home/skills/`，拒絕 symlinked skills/tmp ancestors，擷取 versioned app-server schema與 explicit/neutral model-visible catalogs，並在 isolated ephemeral read-only turn 實際驗證 exact marker。它會 byte-for-byte 比對 freshly generated normalized dump與 committed evidence，綁定執行前後 directory manifest、hash與 file/directory inode，再把整個 owned directory原子搬入 lock-owned exclusive nonce container；搬後 identity正確才刪本次 inode，否則原位還原或保留完整 quarantine並非零退出。既有同名 skill、並行 probe、same-byte replacement、quarantine collision或途中出現的外來 path都不會被覆寫/刪除，也不接觸 user-level `CODEX_HOME`。只有輸出出現可檢查的 automatic-candidate exclusion field/API、neutral catalog實際排除 alias，且 explicit invocation仍成功時，才可另開 request 重新考慮 `manual-only`。2026-09-30 的 Codex `0.159.2` 與後續 `0.161.0` 實測 exclusion fields 仍為空，所以所有 compatibility aliases 目前維持 `mapping-only`；當前 owner 為 `2026-10-08-alias-capability-codex-0-161-0-refresh.md`，完整保留前任 owner bytes。
+Probe 以 ownership lock 把 `test/fixtures/alias-capability/` manifest 指向的測試 skill 暫放到 ignored `.codex-dev-home/skills/`，拒絕 symlinked skills/tmp ancestors，擷取 versioned app-server schema與 explicit/neutral model-visible catalogs，並在 isolated ephemeral read-only turn 實際驗證 exact marker。它會 byte-for-byte 比對 freshly generated normalized dump與 committed evidence，綁定執行前後 directory manifest、hash與 file/directory inode，再把整個 owned directory原子搬入 lock-owned exclusive nonce container；搬後 identity正確才刪本次 inode，否則原位還原或保留完整 quarantine並非零退出。既有同名 skill、並行 probe、same-byte replacement、quarantine collision或途中出現的外來 path都不會被覆寫/刪除，也不接觸 user-level `CODEX_HOME`。只有輸出出現可檢查的 automatic-candidate exclusion field/API、neutral catalog實際排除 alias，且 explicit invocation仍成功時，才可另開 request 重新考慮 `manual-only`。Codex `0.159.2`、`0.161.0` 與 `0.177.3` 實測 exclusion fields 仍為空，所以所有 compatibility aliases 目前維持 `mapping-only`；當前 owner 為 `2026-12-12-alias-capability-codex-0-177-3-refresh.md`，完整保留前任 owner bytes。
 
 `.codex-plugin/plugin.json` 是刻意保留的 snapshot regular file。若要改 manifest version，應在修改前先 `unlink` 舊版本，再修改 source manifest 並 `link` 新版本；否則舊版本 overlay 可能留在舊 cache path，需先確認 marker ownership 再清理。
 
@@ -547,10 +480,10 @@ custom refs；CI、release、clone import 與離線 bundle 都必須明確搬移
 
 - `dev-plugin.test.js`：loader-safe overlay、regular-file skill entrypoint、idempotency、foreign owner、missing／mismatched cache path、isolated home 的 link/unlink。
 - `skill-runtime-runner.test.js`：runtime allowlist/hostile PATH binding、CLI JSON 與退出狀態、cancellation／output limit、Doctor runner discovery、舊 MCP 註冊拒絕。
-- `hook.test.js`：opt-in、SessionStart boundary、multi-session enforcement、protected patch、retired Claude tool denial、Stop、terminal subagent lifecycle。
+- `hook.test.js` 測試舊事件靜默、敏感路徑防護、跨對話隔離及正式審查事件。
 - `setup.test.js`：idempotency、AGENTS preservation、unowned agents、invalid config preflight。
 - `state.test.js`：configured Codex primary clean outcomes、legacy multi-reviewer schema migration、fingerprint binding、session retention、no-ceiling loop、explicit reset 與 obsolete-counter migration。
-- `verify.test.js`：project command detection、review precondition、CLI spoof rejection、start/end fingerprint 與 mutating checks。
+- `verify.test.js` 測試獨立檢查、正式驗收前置條件、CLI 與執行期間的檔案變更。
 - `worktree.test.js`：tracked/non-ignored-untracked hashing、nested repositories、`ignore=all` submodules、generated paths、patch parsing、protected paths。
 
 Release 前至少完成：
@@ -578,18 +511,9 @@ CODEX_HOME="$PLUGIN_REPO/.codex-dev-home" codex
 
 1. 確認 `/hooks` 已 trust。
 2. 呼叫 `$sd0x-dev-flow-codex:setup`，確認產生預設 `review.provider: "codex"`、單一 `.codex/agents/*.toml` 與 `AGENTS.md` managed block；舊 setup-managed `sd0x-reviewer.toml`、`sd0x-test-reviewer.toml`、`sd0x-claude-primary-reviewer.toml` 必須退休，自訂同名檔則保留。確認 doctor 的 `runtime.ready` 為 true、`runtime.transport` 為 `cli`；插件不應註冊 `run_skill_script` 或 `review_worktree`。
-3. 確認 setup 所在 task 不會因尚未觀察到該 task 的 SessionStart opt-in 而被 Stop gate 卡住。
-4. 開新 task，建立一個可測試的小變更，分別驗證 code/config 需要 review + verify，docs-only 只需要 review。
-5. 讓 Codex primary 完成後記錄 review pass，再執行 verify；確認兩個 gates fingerprint 相同且 final Stop 放行。另獨立呼叫 `test-review` 時，確認它維持 read-only 且不改 gate state。
-6. 在 fixture 中檢查 legacy Claude config fail closed，setup 遷移且只移除 managed wrapper。
-7. 修改 worktree 或切換 provider，確認舊 review/verify evidence 失效。
-
-並記錄以下結果：
-
-- Plugin 可安裝，新增 skill 可在新 task discovery/明確呼叫；若 repository 已加入 validator，也需通過該 validator。
-- 安裝後 cache 不含 repo `.git`、tests 或 root 開發檔案。
-- Setup task 放行，下一個 SessionStart 才啟用。
-- Codex-default primary → review pass → verify pass → final Stop 放行；retired Claude tool 另有 rejection 測試，optional `test-review` 不改 gate state。
+3. 開新任務並留下未提交變更。提問和執行唯讀命令，確認不出現工程提醒。
+4. 執行一般 verify，確認可直接測試且不會記錄正式通過。
+5. 明確要求正式審查與驗證，確認同一指紋的紀錄。修改工作區後舊證據應失效。
 
 ## 12. 常見問題排查
 
@@ -613,7 +537,7 @@ npm run dev:local:status
 2. `codex plugin list` 顯示 `installed, enabled`。
 3. `/hooks` 已 trust 當前 definition。
 4. `.codex/sd0x-dev-flow.json` 的 `enabled` 為 `true`。
-5. Trust/setup 後已開新 task，讓 SessionStart 記錄 session。
+5. 更新 Hook 與指引後已開新任務。日常問答沒有 Hook 訊息是預期行為。
 6. `$sd0x-dev-flow-codex:doctor` 顯示正確 plugin root、project config 與 state path。
 
 ### Review pass 被拒絕
@@ -636,11 +560,7 @@ Explicit caller 仍可傳入 `context: { codex_home, thread_id }`，但只可取
 
 沒有 `agent_type` 欄位的 collaboration host，v4 adapter 仍要求成功 receipt、fresh direct task path 與終態訊息，另外從同一 session store 查核唯一的 host child `session_meta`：child UUID、dispatch 時間區間、直接 parent thread、agent path、目前 repo 與 configured `agent_role` 必須一致，寫入前再確認 child header 未被替換。名稱或 prompt 不能授予 reviewer 權限。若 host 不提供角色證據，可在 dispatch 前使用 `round.js begin --profile-dispatch`：plugin 讀取專案既有且未改寫的 managed read-only primary profile 與 review theory，將其 hash、完整訊息、full-history inheritance、唯一 task path、round ID 與 fingerprint 綁定，回傳可直接傳給 `collaboration.spawn_agent` 的 `dispatch`。必須使用原樣參數，不加 model/effort overrides、不縮短訊息。子 reviewer 先在自己的 shell 執行回傳的 `profile-load` command，讀取實際 configured instructions；此 owning helper 僅記錄 child／round／profile load receipt，不寫 gate。終態附上 helper 回傳的 ack。若 host 加密 spawn 訊息，先驗證父 dispatch 與子 NEW_TASK 的密文相同，再靠獨立 profile load 與 ack 驗證載入；密文相等本身不證明明文 profile，且不嘗試解密。Import 仍驗證新 direct child、receipt、terminal、載入證據與 profile 未變。這是 plugin 載入 configured profile 的相容機制，不靠名稱授權；host role 可缺失或為 null/default，但不能是衝突的另一角色。自訂 profile 保留原樣，無法安全轉譯時仍使用 native configured dispatch。缺 child metadata、訊息改寫或重放舊結果都拒絕，既有未綁定 review 不追認。Read-only 指令不等於 OS sandbox 隔離；實際 host permission 仍須如實記錄。此分支有 wire-format fixture 驗收，但尚未在回報者的 host 上實測。
 
-`doctor` 的 `review-session-context` 與 `review_context` 直接指出缺失；runner 的 doctor/review/verify/remind 結果也會帶出診斷，不依賴 hook 才顯示。Context 只能定位 transcript：review adapter 仍需要本輪 configured primary 的真實 start/terminal 事件與 fingerprint/epoch 檢查。停用 hook 且 transcript 缺少必要事件時應回報能力不足；reset 不會補上 context 或 gate evidence。
-
-### Verify 後又要求 review
-
-Verifier 或修正動作改變了 worktree fingerprint。這是預期行為，不是 loop bug；必須重新 review 新 fingerprint。
+doctor 的 `review_context` 會說明是否有可用的 transcript。缺少 context 不阻擋一般工作。正式驗收仍需有效的本輪身分與終端結果。若無逐字稿，原生事件必須符合啟動 round 的 `CODEX_THREAD_ID`。
 
 ### State 看似過期
 
@@ -650,7 +570,7 @@ Verifier 或修正動作改變了 worktree fingerprint。這是預期行為，�
 $sd0x-dev-flow-codex:reset
 ```
 
-Reset 會保留可信 state 的 active sessions 與目前 worktree snapshot、rotate runtime epoch，只清除目前 Git worktree 的 sd0x review／verify gates 及 reviewer evidence；dirty worktree 會立即重新要求 review。reset 前啟動但較晚完成的 reviewer result 會因 matching start ledger 已清除而被拒絕。若 runtime state 已損壞，reset 會保留 `.corrupt.*` quarantine、捨棄不可信 session ledger，並要求新的 SessionStart。它不是用來繞過應完成的 review/verify。
+Reset 保留工作檔案，清除目前的正式證據與 reviewer 紀錄。損壞的資料會隔離。後續驗收須另外開啟新 round。
 
 ## 13. 未來遷移能力的選擇準則
 
@@ -680,14 +600,14 @@ Reset 會保留可信 state 的 active sessions 與目前 worktree snapshot、ro
 
 - Codex `0.153.4` 沒有正式 per-project plugin install；repository-only 模式是隔離 `CODEX_HOME`，主要服務 CLI。
 - Codex Desktop App 正常啟動仍使用一般 user home。
-- Review 只使用 Codex primary subagent；不要求 Claude CLI。
+- 日常審查按需要呼叫主機提供的 review-agent。正式驗收使用 Codex primary。
 - Hook trust 以 definition hash 為邊界；`hooks.json` 改變後必須重新確認。
 - Existing symlinked payload files 可 live update；`SKILL.md`、新檔與 manifest 必須先 unlink，再重建 overlay。
 - Custom agents 是 setup 到 project `.codex/agents/` 的副本，template 修改後要 rerun setup。
 - PreToolUse 無法攔截所有等價 shell 寫入方式。
 - Verify detector 目前只涵蓋 Node、Python、Go、Rust 的基本策略。
 - 正式 plugin 已提供 86 個 discovered canonical skills（85 個遷移 targets 加上 `reset`）；legacy packs 只保留 immutable migration evidence，不再是 runtime routing surface。
-- Codex `0.159.2` 的 skill registry 沒有可檢查的 manual-only/implicit-route exclusion flag；compatibility aliases 因此只保留 mapping，不建立 live alias skill。任何 Codex/plugin registry 變更都必須重跑 repository-only R4 probe與 version-bound audit，不能用 prompt sampling 直接升級。Current decision 另以從原始 R4 request 起算、不可截斷的 canonical ordered `owner_history` path/hash與逐票 `Depends On` 鎖住所有 prior R4 owner bytes；缺少首筆或中間 owner 都 fail closed，版本 refresh 不得悄悄改寫歷史證據。
+- Codex `0.177.3` 的 skill registry 沒有可檢查的 manual-only/implicit-route exclusion flag；compatibility aliases 因此只保留 mapping，不建立 live alias skill。任何 Codex/plugin registry 變更都必須重跑 repository-only R4 probe與 version-bound audit，不能用 prompt sampling 直接升級。Current decision 另以從原始 R4 request 起算、不可截斷的 canonical ordered `owner_history` path/hash與逐票 `Depends On` 鎖住所有 prior R4 owner bytes；缺少首筆或中間 owner 都 fail closed，版本 refresh 不得悄悄改寫歷史證據。
 - `create-request` 已可安全建立、更新與掃描 tickets；`Completed` 只能透過 bundled runtime 的 durable `closure prepare` → runtime-owned descriptor-bound `closure apply` → docs review → `closure finalize` transaction。Pending record持久化 exact prior/proposed bytes、request 的 immutable canonical Implementation Base SHA與每個 AC location的 reconstructable content identity；base 必須是 subject HEAD ancestor，commit subject的 `base_sha` 另須完全相等。Candidate delivery 的 gate owner 只有在 exact durable request closure 與目前 request path 相符時才可保持 `Completed`；缺少 evidence ref、closure 或 path binding 一律 fail closed，不能靠把 delivered overlay 降回 candidate 取得 authority。Apply 以 inode-bound durable journal與 write-all loop工作：prepare後既有或 write-boundary 使用者編輯原樣 fail closed；mutation開始後任一失敗都保留 journal，不做無法原子 CAS 的自動 rollback。Unknown bytes即使有 journal也不會自動覆寫；明確 operator 必須連同 inspected `expected_current_sha256`使用 `closure recover action=restore-prior`恢復 persisted prior後重播，或用 `action=abandon`保留 request bytes並移除 recovery ownership。Restore通常要求 journaled inode；唯一的 exact-success exception 是成功 apply 已移除原 journal、但 current bytes 與 operator-inspected hash 仍同時等於 pending proposal，此時 explicit `restore-prior`可合成 runtime-owned journal。Prior、unknown 或 replacement bytes仍 fail closed；合成 journal與 prepared recovery journal可在 restart後續跑。Restore先把當下 file原子移到回傳的 `.sd0x/closure-recovery/` displaced backup，再以 no-overwrite link安裝 prior，因此最後瞬間的 edit不會被銷毀；post-rename identity驗證失敗時也會以 no-overwrite方式把 displaced bytes恢復到 live path並保留 operator recovery，rollback link後的 crash會在 restart辨識同 inode並只完成 metadata cleanup。Finalized pending對 recovery是 terminal（含既有 journal），不得把 durable closure/promotion倒退，後續修正必須建立 superseding closure revision。每個已閉環 owner request 的 bytes 永久保持不變；replacement ticket 必須 `Depends On` 該 unit 最新 completion record 的 owner，closure/promotion 再各自以 `supersedes_record_sha256` 接續 ledger，因此非 Wave 1 與多次 re-promotion 都不會回指過時 checkpoint。Abandon可處理 editor atomic-save replacement inode；runtime不得自行選擇。Apply/recover/finalize/promotion與 low-level append只接受 unit目前最新 commit-order pending/closure revision，而且 latest closure必須消費 latest pending；mutation與 journal removal前都在 state lock內重驗。Finalize、selected audit request讀取、source/promotion payload traversal均綁 no-follow descriptor、ancestor/file identity及完整目錄 entry manifest，source audit在 ledger audit後再 hash並重驗 ledger OID。Evidence Git root discovery、metadata path、ref/history/tree reads清除 ambient repository/index selectors並綁單一 captured OID。任何 gate、subject、AC/check、path containment、ref 或 restart evidence 不符都停在 `Candidate Complete`。
 
 ### 2026-09-05 Auto Loop 更新與 reload 邊界
@@ -699,6 +619,10 @@ Reset 會保留可信 state 的 active sessions 與目前 worktree snapshot、ro
 Schema v10 保留可信 sessions、rotate epoch、清除所有 pre-v10 current gates／reviewer ledgers；v9 先驗證完整舊 shape，corrupt state 仍需明確 reset。Read-only historical evidence validation 不賦予 current runtime authority。
 
 ## 15. Decision log
+
+### 2026-12-12 模型決定審查時機
+
+0.6 取代舊的 SessionStart 啟用及自動循環設計。正式驗收保留原有指紋與身分限制。[技術規格](features/model-led-workflow/2-tech-spec.md)記錄替代方案與升級檢查。
 
 ### 2026-07-10：建立獨立 Codex repository
 
@@ -748,7 +672,7 @@ Live auto-loop 與 review gate 進一步收斂為一位 configured primary。Pri
 - [ ] 確認 Claude source 與 Codex target，不要改錯 repo。
 - [ ] 執行 `npm run dev:local:status`；若是 `missing`/`snapshot`，完成 bootstrap。
 - [ ] 使用 `.codex-dev-home` 啟動 Codex CLI。
-- [ ] 確認 hooks trusted、project enabled、SessionStart 已發生。
+- [ ] 如需 Hook，確認已信任並啟用。檢查管理區塊是否為目前版本。
 - [ ] 執行 `npm run check` 建立 baseline。
 
 修改時：
@@ -762,8 +686,8 @@ Live auto-loop 與 review gate 進一步收斂為一位 configured primary。Pri
 完成前：
 
 - [ ] `npm run check` 全通過。
-- [ ] Configured primary 對目前 fingerprint 無 actionable findings；Claude MCP 不具 current authority。Optional `test-review` 不得寫 gate evidence。
-- [ ] Deterministic verify 對同一 fingerprint 通過。
+- [ ] 依本次風險決定是否使用唯讀 review-agent，記錄實際檢查與限制。
+- [ ] 如要求正式驗收，確認指定 primary 與 deterministic verify 的證據屬於同一指紋。
 - [ ] 安裝後 plugin list 仍為 `installed, enabled`。
 - [ ] 若設計決策或 reload 規則改變，更新本文件。
 - [ ] 跨機器/跨開發者交接前，確認所有必要檔案已 commit 並 push；不要把本機 untracked worktree 當成 remote baseline。

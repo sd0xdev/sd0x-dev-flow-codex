@@ -92,8 +92,9 @@ function runSkillScript(input, options = {}) {
   const environment = runtimeChildEnvironment(sessionEnvironment(
     validated.context, options.environment || process.env, validated.cwd
   ));
-  const context = inspectSessionContext(validated.cwd, environment);
-  const diagnostic = !context.available && /^(doctor|review|verify|remind)\//.test(validated.entrypoint)
+  const context = validated.entrypoint.startsWith('review/')
+    ? inspectSessionContext(validated.cwd, environment) : null;
+  const diagnostic = context && !context.available
     ? `[sd0x review-context] ${JSON.stringify(context)}\n` : '';
 
   return new Promise((resolve, reject) => {

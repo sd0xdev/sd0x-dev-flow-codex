@@ -1,11 +1,11 @@
 ---
 name: remind
-description: "Inspect current sd0x runtime status and resume the required review, recovery, or verification action. Existing scoped reset authorization remains valid."
+description: "Summarize worktree evidence on request without starting a review or verification loop."
 ---
 
-# Resume the sd0x Loop
+# Inspect Worktree Evidence
 
-The allowlisted bundled entrypoint below performs the read-only status inspection. Use the returned gate facts and recovery requirements to resume the active task; gate status does not establish completion of the full user objective.
+The allowlisted bundled entrypoint below performs the read-only status inspection. Summarize relevant observations in plain language. Never dispatch a reviewer or start checks from a status request.
 
 ## Bounded runtime
 
@@ -13,14 +13,8 @@ Resolve `<plugin-root>` as two directories above this skill's installed director
 
 `node "<plugin-root>/scripts/runtime/runner.js" '{"entrypoint":"remind/status.js","cwd":"<repository-root>","args":[]}'`
 
-- `reviewer-unavailable`: preserve failure evidence; use the reset skill under existing user authorization within its scope, or ask before reset if none applies.
-- `review-in-progress`: wait for the configured primary terminal result.
-- `review-findings-remain`: fix root causes, then review the new fingerprint.
-- `review-required`: dispatch only the configured primary reviewer.
-- `verification-required` or `verification-failed`: default verify follows only after review passes.
-- `all-required-gates-pass`: report these gates passed for that exact fingerprint. Claim task completion only when the requested scope and deliverables are also satisfied.
-
-Never retry a failed reviewer on the same fingerprint without a user-authorized reset.
+The default observation has `next_action: none`. A pending record means no current pass is recorded. It creates no task obligation. Other conversations may own changes in this worktree.
+For explicit certification questions only, explain the observed status. A review-in-progress needs a terminal result and review-findings-remain means the original subject has findings. Never reset evidence without authorization.
 
 <!-- sd0x-routing-contract:v1 unit=remind/default -->
 ```json

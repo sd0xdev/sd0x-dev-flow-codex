@@ -21,7 +21,7 @@ const {
   recoverRequestClosure,
   recordPromotionEvidence,
   readState,
-  refreshState,
+  observeState,
   resetState,
   resolveStatePath,
   summarize
@@ -197,11 +197,10 @@ function doctor(cwd, options = {}) {
     ok: runtime.ready === true
   });
   const reviewContext = inspectSessionContext(cwd, options.env || process.env);
-  checks.push({ check: 'review-session-context', ok: reviewContext.available });
   let status = null;
   let stateError = null;
   try {
-    status = summarize(refreshState(cwd));
+    status = summarize(observeState(cwd));
   } catch (error) {
     stateError = error.message;
     checks.push({ check: 'runtime-state-readable', ok: false });
@@ -239,8 +238,8 @@ function usage() {
     '  cli.js snapshot',
     '  cli.js reset',
     '  cli.js doctor',
-    '  cli.js verify',
-    '  cli.js verify-mode <fast|precommit> [--allow-fixes]',
+    '  cli.js verify [--certify]',
+    '  cli.js verify-mode certify | <fast|precommit> [--allow-fixes]',
     '  cli.js gate review <pass|fail> --evidence JSON',
     '  cli.js closure prepare --input-file PATH',
     '  cli.js closure apply --input-file PATH',
@@ -256,7 +255,7 @@ function usage() {
 function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const [command, gate, status] = argv;
   if (command === 'status') {
-    print(summarize(refreshState(cwd)));
+    print(summarize(observeState(cwd)));
     return 0;
   }
   if (command === 'snapshot') {
@@ -273,7 +272,10 @@ function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     return result.ok ? 0 : 1;
   }
   if (command === 'verify') {
+    const certify = argv.length === 2 && gate === '--certify';
+    if (argv.length !== 1 && !certify) throw new Error('usage: verify [--certify]');
     const result = runVerification(cwd, {
+      certify,
       onStart(item) {
         process.stdout.write(`\n$ ${item.command}\n[started ${item.started_at}]\n`);
       },
@@ -282,8 +284,15 @@ function main(argv = process.argv.slice(2), cwd = process.cwd()) {
         process.stdout.write(`[exit ${item.exit_code}, ${item.duration_ms}ms]\n`);
       }
     });
-    process.stdout.write(`\nVerification gate: ${result.status}\n`);
+    if (result.evidence.fingerprint_changed) {
+      process.stderr.write('Worktree changed during verification. Results are stale.\n');
+    }
+    const label = certify ? 'Verification gate' : 'Checks (no gate recorded)';
+    process.stdout.write(`\n${label}: ${result.status}\n`);
     return result.status === 'pass' ? 0 : 1;
+  }
+  if (command === 'verify-mode' && gate === 'certify' && argv.length === 2) {
+    return main(['verify', '--certify'], cwd);
   }
   if (command === 'verify-mode') {
     const mode = gate;
@@ -291,7 +300,7 @@ function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     if (!['fast', 'precommit'].includes(mode) ||
         argv.some((arg) => !allowed.has(arg))) {
       throw new Error(
-        'usage: cli.js verify-mode <fast|precommit> [--allow-fixes]'
+        'usage: cli.js verify-mode certify | <fast|precommit> [--allow-fixes]'
       );
     }
     const result = runPrecommitMode(cwd, mode, {
@@ -341,7 +350,7 @@ function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       );
     }
     const state = markGate(cwd, gate, status, parseEvidence(argv));
-    print(summarize(state));
+    print(summarize(state, { certify: true }));
     return 0;
   }
   if (command === 'raw-state') {

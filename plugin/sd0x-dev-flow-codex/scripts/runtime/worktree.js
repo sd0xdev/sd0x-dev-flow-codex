@@ -170,6 +170,14 @@ function updateHashForPath(hash, root, relativePath) {
   }
 }
 
+function headCommit(cwd) {
+  try {
+    return runGit(cwd, ['rev-parse', '--verify', 'HEAD']).trim();
+  } catch {
+    return null; // Unborn branches and standalone projects have no commit.
+  }
+}
+
 function snapshot(cwd = process.cwd(), options = {}) {
   const root = findRepoRoot(cwd);
   const excluded = new Set((options.excludedPaths || [])
@@ -290,8 +298,8 @@ function extractToolPaths(input = {}) {
     if (typeof toolInput[key] === 'string') paths.push(toolInput[key]);
   }
   if (Array.isArray(toolInput.paths)) paths.push(...toolInput.paths);
-  if (typeof toolInput.command === 'string') {
-    paths.push(...extractPatchPaths(toolInput.command));
+  for (const patch of [toolInput, toolInput.command, toolInput.patch, toolInput.input]) {
+    if (typeof patch === 'string') paths.push(...extractPatchPaths(patch));
   }
 
   return [...new Set(paths.filter((item) => typeof item === 'string' && item))];
@@ -311,6 +319,7 @@ module.exports = {
   extractPatchPaths,
   extractToolPaths,
   findRepoRoot,
+  headCommit,
   isProtectedPath,
   normalizeRelative,
   snapshot,

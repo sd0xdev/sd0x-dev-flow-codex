@@ -26,7 +26,7 @@
   ],
   "alias_policy_decision": {
     "policy": "mapping-only",
-    "codex_version": "codex-cli 0.161.0",
+    "codex_version": "codex-cli 0.177.3",
     "evidence": "migration/alias-capability.json",
     "rationale": "The Codex registry exposes explicit and implicit invocation but no inspectable automatic-candidate exclusion mechanism, so compatibility aliases remain mapping-only."
   },
@@ -157,7 +157,7 @@
       "wave": 3,
       "routing_owner": "bug-fix",
       "promotion_unit_id": "bug-fix/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-bug-fix-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-bug-fix-default-model-led.md",
       "license_status": "approved",
       "rationale": "Retain the existing canonical workflow and adapt only at shared runtime boundaries."
     },
@@ -230,7 +230,7 @@
       "wave": 6,
       "routing_owner": "doctor",
       "promotion_unit_id": "doctor/claude",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-30-local-runner-doctor-claude-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-doctor-claude-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -350,7 +350,7 @@
       "wave": 4,
       "routing_owner": "review",
       "promotion_unit_id": "review/deep",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-11-01-review-deep-desktop-compatibility.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-review-deep-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -375,7 +375,7 @@
       "wave": 4,
       "routing_owner": "review",
       "promotion_unit_id": "review/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-11-01-review-default-desktop-compatibility.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-review-default-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -422,7 +422,7 @@
       "wave": 3,
       "routing_owner": "feature-dev",
       "promotion_unit_id": "feature-dev/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-feature-dev-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-feature-dev-default-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -447,7 +447,7 @@
       "wave": 4,
       "routing_owner": "review",
       "promotion_unit_id": "review/full",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-11-01-review-full-desktop-compatibility.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-review-full-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -472,7 +472,7 @@
       "wave": 4,
       "routing_owner": "review",
       "promotion_unit_id": "review/branch",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-11-01-review-branch-desktop-compatibility.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-review-branch-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -520,7 +520,7 @@
       "wave": 4,
       "routing_owner": "review",
       "promotion_unit_id": "review/fast",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-11-01-review-fast-desktop-compatibility.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-review-fast-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -569,7 +569,7 @@
       "wave": 6,
       "routing_owner": "setup",
       "promotion_unit_id": "setup/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-setup-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-setup-default-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -594,7 +594,7 @@
       "wave": 3,
       "routing_owner": "test-gen",
       "promotion_unit_id": "test-gen/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-06-model-trust-test-gen-default-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-test-gen-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -986,7 +986,7 @@
       "wave": 3,
       "routing_owner": "feature-dev",
       "promotion_unit_id": "feature-dev/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-feature-dev-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-feature-dev-default-model-led.md",
       "license_status": "approved",
       "rationale": "Retain the existing canonical workflow and adapt only at shared runtime boundaries."
     },
@@ -1132,7 +1132,7 @@
       "wave": 6,
       "routing_owner": "setup",
       "promotion_unit_id": "setup/hooks",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-setup-hooks-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-setup-hooks-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1157,7 +1157,7 @@
       "wave": 6,
       "routing_owner": "setup",
       "promotion_unit_id": "setup/guidance",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-setup-guidance-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-setup-guidance-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1182,7 +1182,7 @@
       "wave": 6,
       "routing_owner": "setup",
       "promotion_unit_id": "setup/scripts",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-setup-scripts-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-setup-scripts-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1330,7 +1330,7 @@
       "wave": 6,
       "routing_owner": "next-step",
       "promotion_unit_id": "next-step/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-next-step-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-next-step-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -1501,7 +1501,7 @@
       "wave": 3,
       "routing_owner": "post-dev-test",
       "promotion_unit_id": "post-dev-test/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-06-model-trust-post-dev-test-default-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-post-dev-test-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -1623,7 +1623,7 @@
       "wave": 5,
       "routing_owner": "verify",
       "promotion_unit_id": "verify/precommit",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-30-local-runner-verify-precommit-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-verify-precommit-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1648,7 +1648,7 @@
       "wave": 5,
       "routing_owner": "verify",
       "promotion_unit_id": "verify/fast",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-30-local-runner-verify-fast-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-verify-fast-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1720,7 +1720,7 @@
       "wave": 6,
       "routing_owner": "setup",
       "promotion_unit_id": "setup/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-setup-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-setup-default-model-led.md",
       "license_status": "approved",
       "rationale": "Merge the source behavior into the named canonical routing owner and mode."
     },
@@ -1842,7 +1842,7 @@
       "wave": 3,
       "routing_owner": "refactor",
       "promotion_unit_id": "refactor/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-refactor-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-refactor-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -1867,7 +1867,7 @@
       "wave": 6,
       "routing_owner": "remind",
       "promotion_unit_id": "remind/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-30-local-runner-remind-default-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-remind-default-model-led.md",
       "license_status": "approved",
       "rationale": "Retain the existing canonical workflow and adapt only at shared runtime boundaries."
     },
@@ -2136,7 +2136,7 @@
       "wave": 3,
       "routing_owner": "simplify",
       "promotion_unit_id": "simplify/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-06-model-trust-simplify-default-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-simplify-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -2400,7 +2400,7 @@
       "wave": 6,
       "routing_owner": "update-docs",
       "promotion_unit_id": "update-docs/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-10-03-update-docs-default-v5-native-delivery.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-update-docs-default-model-led.md",
       "license_status": "approved",
       "rationale": "Adapt source assumptions to Codex-native tools, authority, and evidence contracts."
     },
@@ -2449,7 +2449,7 @@
       "wave": 5,
       "routing_owner": "verify",
       "promotion_unit_id": "verify/default",
-      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-09-30-local-runner-verify-default-revision.md",
+      "promotion_request": "docs/features/skill-toolkit-migration/requests/2026-12-12-verify-default-model-led.md",
       "license_status": "approved",
       "rationale": "Retain the existing canonical workflow and adapt only at shared runtime boundaries."
     },

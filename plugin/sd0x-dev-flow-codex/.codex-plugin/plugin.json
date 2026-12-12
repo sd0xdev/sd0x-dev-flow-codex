@@ -1,7 +1,7 @@
 {
   "name": "sd0x-dev-flow-codex",
-  "version": "0.5.6",
-  "description": "Codex-native engineering loop with primary review, deterministic verification, and fingerprinted completion gates.",
+  "version": "0.6.0",
+  "description": "Codex development skills with on-demand review, independent checks and optional fingerprint-bound certification.",
   "author": {
     "name": "sd0xdev"
   },
@@ -19,8 +19,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "sd0x Dev Flow for Codex",
-    "shortDescription": "Fingerprint-gated review and verification loop",
-    "longDescription": "A Codex-native engineering harness with one GPT primary subagent inheriting the parent model and reasoning effort, deterministic verification, and an optional non-gating test-review skill, all tied to the exact current worktree.",
+    "shortDescription": "Choose review and checks to fit the task",
+    "longDescription": "Use the host review-agent when useful and run project checks independently. Optional certification pairs a GPT primary inheriting the parent model and reasoning effort with deterministic verification for the same worktree.",
     "developerName": "sd0xdev",
     "websiteURL": "https://github.com/sd0xdev/sd0x-dev-flow-codex",
     "category": "Developer Tools",
@@ -29,9 +29,9 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Implement this change and close the review loop.",
-      "Review my current worktree and fix actionable findings.",
-      "Verify this repository and report the evidence."
+      "Implement this change and test the affected behavior.",
+      "Review the changes for this task and report actionable findings.",
+      "Run the project checks and explain any failures."
     ],
     "brandColor": "#C4552D"
   }

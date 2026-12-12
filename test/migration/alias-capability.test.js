@@ -50,7 +50,7 @@ test('alias capability evidence locks every compatibility alias to mapping-only'
   const result = validateAliasCapability(ROOT, disposition);
   assert.deepEqual(result, {
     decision: 'mapping-only',
-    codex_version: 'codex-cli 0.161.0'
+    codex_version: 'codex-cli 0.177.3'
   });
   const aliases = disposition.skills.filter((row) => row.alias_candidate);
   assert.equal(aliases.length, disposition.compatibility_alias_candidates.length);
@@ -594,9 +594,9 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   candidateRejects(/owner history must match the complete canonical R4 owner chain/);
   restore();
   fs.writeFileSync(ownerRequestPath, fs.readFileSync(ownerRequestPath, 'utf8')
-    .replace('"codex_version":"codex-cli 0.161.0"',
+    .replace('"codex_version":"codex-cli 0.177.3"',
       '"codex_version":"codex-cli 0.145.1"') +
-    '\nCodex version: `codex-cli 0.161.0`; Tested at: `2026-07-23T17:08:50+08:00`\n');
+    '\nCodex version: `codex-cli 0.177.3`; Tested at: `2026-07-23T17:08:50+08:00`\n');
   assert.throws(() => auditSource({ root: values.root }),
     /owner evidence does not match the decision artifact/);
   candidateRejects(/owner evidence does not match the decision artifact/);
@@ -628,7 +628,7 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   candidateRejects(/owner request must have complete acceptance criteria/);
   restore();
   const ownerMutationOptions = () => ({
-    codexVersion: 'codex-cli 0.161.0',
+    codexVersion: 'codex-cli 0.177.3',
     afterOwnerRequestRead({ ownerRequestPath: capturedPath }) {
       fs.writeFileSync(capturedPath, fs.readFileSync(capturedPath, 'utf8')
         .replace(/^<!-- sd0x-alias-capability-owner:v1 [^\r\n]+ -->\n?/m, ''));
@@ -652,7 +652,7 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   }), /owner request changed while validating capability/);
   restore();
   const splitDecisionOptions = () => ({
-    codexVersion: 'codex-cli 0.161.0',
+    codexVersion: 'codex-cli 0.177.3',
     afterDecisionRead() {
       const mutated = readJson(values.root, 'migration/alias-capability.json');
       mutated.reproduce_argv[0] = 'CODEX_HOME=~/.codex codex --version';
@@ -690,7 +690,7 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   };
   assert.throws(() => auditSource({
     root: values.root,
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' },
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' },
     requestDag: lateOwnerMutationOptions()
   }), /request differs from its prior source snapshot/);
   restore();
@@ -698,7 +698,7 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
     root: values.root,
     candidate: 'migration/candidates/architecture',
     target: 'architecture',
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' },
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' },
     requestDag: lateOwnerMutationOptions()
   }), /request differs from its prior source snapshot/);
   restore();
@@ -724,13 +724,13 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   syncAliasOwnerRequest(values.root, invalidMappingDecision);
   assert.throws(() => auditSource({
     root: values.root,
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' }
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' }
   }), /mapping-only decision cannot claim a registry exclusion mechanism/);
   assert.throws(() => auditCandidate({
     root: values.root,
     candidate: 'migration/candidates/architecture',
     target: 'architecture',
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' }
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' }
   }), /mapping-only decision cannot claim a registry exclusion mechanism/);
   restore();
 
@@ -755,7 +755,7 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   writeJson(values.root, 'migration/source-disposition.json', disposition);
   syncAliasOwnerRequest(values.root, decision);
   assert.throws(() => validateAliasCapability(values.root, disposition, {
-    codexVersion: 'codex-cli 0.161.0'
+    codexVersion: 'codex-cli 0.177.3'
   }), /manual-only registry evidence is missing or ambiguous/);
   dump.observations.repository_probe.neutral_catalog_has_alias = false;
   writeJson(values.root, 'migration/evidence/alias-registry-dump.json', dump);
@@ -764,10 +764,10 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
   writeJson(values.root, 'migration/alias-capability.json', decision);
   syncAliasOwnerRequest(values.root, decision);
   assert.deepEqual(validateAliasCapability(values.root, disposition, {
-    codexVersion: 'codex-cli 0.161.0'
+    codexVersion: 'codex-cli 0.177.3'
   }), {
     decision: 'manual-only',
-    codex_version: 'codex-cli 0.161.0'
+    codex_version: 'codex-cli 0.177.3'
   });
   prepareRow(values.root, 'architecture', { capabilities: ['core'] });
   const manualCandidate = writeCandidate(values.root, {
@@ -780,11 +780,11 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
     root: values.root,
     candidate: manualCandidate,
     target: 'architecture',
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' }
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' }
   }).ok, true);
   assert.equal(auditSource({
     root: values.root,
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' },
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' },
     skipDeliveredEvidence: true
   }).ok, true);
 
@@ -819,13 +819,13 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
     writeJson(values.root, 'migration/alias-capability.json', candidateDecision);
     syncAliasOwnerRequest(values.root, candidateDecision);
     assert.throws(() => validateAliasCapability(values.root, disposition, {
-      codexVersion: 'codex-cli 0.161.0'
+      codexVersion: 'codex-cli 0.177.3'
     }), pattern, name);
     assert.throws(() => auditCandidate({
       root: values.root,
       candidate: manualCandidate,
       target: 'architecture',
-      aliasCapability: { codexVersion: 'codex-cli 0.161.0' }
+      aliasCapability: { codexVersion: 'codex-cli 0.177.3' }
     }), pattern, `${name}-candidate`);
   }
   writeJson(values.root, 'migration/evidence/alias-registry-dump.json', consistentDump);
@@ -850,6 +850,6 @@ test('alias capability audit rejects missing, tampered, and version-stale eviden
     root: values.root,
     candidate: 'migration/candidates/architecture',
     target: 'architecture',
-    aliasCapability: { codexVersion: 'codex-cli 0.161.0' }
+    aliasCapability: { codexVersion: 'codex-cli 0.177.3' }
   }), /stale for Codex version/);
 });

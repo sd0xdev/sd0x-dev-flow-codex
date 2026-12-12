@@ -237,7 +237,7 @@ test('Wave 4 review payload retains the executable strict gate contract', () => 
   assert.doesNotMatch(review + protocol, /sd0x_test_reviewer/);
 });
 
-test('Wave 4 non-default review modes have explicit no-gate execution contracts', () => {
+test('Ordinary review modes return reports and only explicit certification records a gate', () => {
   const review = fs.readFileSync(activeReviewSkillPath(), 'utf8');
   const modes = [
     {
@@ -278,14 +278,17 @@ test('Wave 4 non-default review modes have explicit no-gate execution contracts'
     const start = review.indexOf(`### \`${mode.name}\``);
     const next = index + 1 < modes.length
       ? review.indexOf(`### \`${modes[index + 1].name}\``, start)
-      : review.indexOf('\nRepository completion always requires', start);
+      : review.indexOf('\n### Explicit certification', start);
     assert.notEqual(start, -1, mode.name);
     assert.notEqual(next, -1, mode.name);
     const section = review.slice(start, next);
     for (const pattern of mode.required) assert.match(section, pattern);
     assert.doesNotMatch(section, /(?:round|gate)\.js/);
   }
-  assert.match(review, /Non-default modes[\s\S]*`round\.js` and `gate\.js`\s+wrappers are excluded/i);
+  assert.match(review, /Default to a read-only report[\s\S]*\$review-agent[\s\S]*`round\.js` and `gate\.js`\s+wrappers are excluded/i);
+  const certification = review.slice(review.indexOf('### Explicit certification'));
+  assert.match(certification, /--certify/);
+  assert.match(certification, /configured read-only Codex primary reviewer/);
   assert.match(review,
     /run\s+`node "<plugin-root>\/scripts\/runtime\/runner\.js"[\s\S]*review\/snapshot\.js[\s\S]*Discard the reviewer output/i);
 });

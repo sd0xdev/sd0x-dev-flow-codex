@@ -1,6 +1,6 @@
 ---
 name: update-docs
-description: "Update existing documentation where current code proves drift, preserving feature scope and user-authored context. Any edit remains subject to current fingerprint review requirements."
+description: "Update existing documentation where current code proves drift, preserving feature scope and user-authored context."
 ---
 
 # Update Existing Documentation
@@ -21,7 +21,7 @@ The active parent workflow chooses when documentation synchronization fits the t
 
 ## Completion evidence
 
-Verify changed claims and links against current sources and inspect the final diff for unintended edits or secret exposure. Any edit invalidates stale fingerprint evidence, including documentation-only edits. Complete the configured review and any required deterministic verification for the final subject; do not infer task completion from a check label alone.
+Verify changed claims and links against current sources and inspect the final diff for unintended edits or secret exposure. Any edit invalidates stale fingerprint evidence, including documentation-only edits. Check the changed claims and links. Request independent review when warranted.
 
 Return changed documents, material drift corrected, verification performed, and unresolved evidence gaps. Keep implementation and unrelated documents unchanged.
 

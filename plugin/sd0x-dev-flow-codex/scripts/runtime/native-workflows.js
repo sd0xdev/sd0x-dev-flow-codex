@@ -46,7 +46,7 @@ function dispatch(input, root = process.cwd()) {
       let branch = null;
       try { branch = execFileSync('git', ['-C', root, 'symbolic-ref', '--quiet', '--short', 'HEAD'],
         { encoding: 'utf8', env: deploy.environment(), stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch { /* detached */ }
-      const gates = summarize(refreshState(root));
+      const gates = summarize(refreshState(root), { certify: true });
       return policy.offerDecision({ policy: policy.readPolicy(root).policy, branch,
         fingerprint: gates.fingerprint, gates, declinedFingerprint: input.declined_fingerprint,
         prohibited: input.prohibited === true });
