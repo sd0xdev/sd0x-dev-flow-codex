@@ -78,7 +78,7 @@ test('v9 retirement preserves sessions but invalidates gates, epochs and old rev
       last_assistant_message: 'No actionable findings remain.'
     });
     assert.deepEqual(state.readState(root).review_agents.completed, []);
-    assert.equal(state.nextAction(state.readState(root)).action, 'review');
+    assert.equal(state.certificationAction(state.readState(root)).action, 'review');
   }
 });
 

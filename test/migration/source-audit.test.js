@@ -43,7 +43,7 @@ test('current repository passes the source, distribution, and request-DAG audit'
   assert.equal(result.external_dependencies, 36);
   assert.equal(result.requests, requestDocumentCount(ROOT));
   assert.equal(result.alias_policy, 'mapping-only');
-  assert.equal(result.alias_codex_version, 'codex-cli 0.161.0');
+  assert.equal(result.alias_codex_version, 'codex-cli 0.177.3');
   assert.equal(result.readiness_units, 9);
 });
 

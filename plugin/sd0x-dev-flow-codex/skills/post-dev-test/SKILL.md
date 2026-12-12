@@ -14,7 +14,7 @@ Select repository-native tests after an implementation change and collect their 
 3. Choose test order and batching by diagnostic value and integration risk, using the repository’s declared commands and environment. Preserve exact command, exit status, and concise failure output.
 4. Reuse valid results and broaden checks when the remaining risk requires it. Do not silently substitute an unrelated command when the configured one is unavailable.
 5. Classify failures as implementation regressions, test defects, environment gaps, or inconclusive evidence. Do not mutate production code as part of this workflow.
-6. Report passed coverage, failures, skipped layers, and the next bounded action. Formal completion still requires the repository's review and verify workflow.
+6. Report passed coverage, failures, skipped layers, and the next bounded action.
 
 ## Pack handoff
 

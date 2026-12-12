@@ -11,7 +11,6 @@ const {
   MANAGED_BLOCK: BLOCK,
   START
 } = require('./workflow-contract');
-const { markSetupDeferral } = require('./state');
 const { findRepoRoot } = require('./worktree');
 
 const MANAGED_MARKER = '# Managed by sd0x-dev-flow-codex.';
@@ -200,18 +199,12 @@ function setup(cwd = process.cwd(), options = {}) {
     activationFiles.has(item.file) &&
       !['unchanged', 'preserved'].includes(item.status)
   );
-  const claimToken = activationDeferred ? markSetupDeferral(root) : null;
 
   return {
     root,
     mode,
     results,
-    activation_deferred: activationDeferred,
-    setup_claim: claimToken ? {
-      schema_version: 1,
-      token: claimToken,
-      root
-    } : null
+    activation_deferred: activationDeferred
   };
 }
 

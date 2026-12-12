@@ -182,7 +182,8 @@ function beginCollaborationReview(cwd = process.cwd(), options = {}) {
     expected_fingerprint: worktree.fingerprint,
     expected_provider: provider,
     expected_runtime_epoch: state.runtime_epoch,
-    round_id: roundId
+    round_id: roundId,
+    native_session_id: (options.env || process.env).CODEX_THREAD_ID || null
   };
   const context = inspectSessionContext(root, options.env || process.env);
   const transcriptPath = context.available ? context.transcript_path : null;

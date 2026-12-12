@@ -6,27 +6,20 @@ This document records the high-level migration boundary. For current architectur
 
 ## Migration Goal
 
-Preserve the original engineering invariants, not the original command inventory:
-
-1. Implementation must not certify itself.
-2. Review and verification must apply to the exact current change set.
-3. Fixes invalidate prior evidence and re-enter the loop.
-4. Automation must preserve fingerprint-bound gate state and surface a non-blocking Stop advisory; the model decides whether to continue, and an explicit user-operated reset clears stale runtime evidence.
-5. Safety checks should fail closed only where Codex can reliably intercept the action.
-6. Hooks should report versioned facts while the model chooses reversible choreography inside a closed set of non-negotiable Anchors.
+Version 0.6 gives the model discretion over check selection and review timing. It uses the host review-agent for scoped read-only feedback when useful. Explicit certification retains the configured primary, exact worktree fingerprint and deterministic verification. Edits invalidate stale evidence without scheduling another round.
 
 ## Capability Map
 
 | Claude implementation | Codex-native replacement | Decision |
 | --- | --- | --- |
 | `.claude-plugin/plugin.json` | `.codex-plugin/plugin.json` | Rebuilt with Codex manifest and install metadata. |
-| Slash commands | Curated plugin skills | Consolidated into nine intent-driven workflows to protect context budget. |
+| Slash commands | Curated plugin skills | Consolidated by intent. |
 | `allowed-tools` skill metadata | Runtime permissions plus narrow skill instructions | Removed because it is not the Codex skill contract. |
 | Codex MCP primary review | Configured primary subagent | Inherits the current parent model and reasoning effort by default; only the Codex primary has current gate authority. |
 | `Task` secondary reviewer | Optional `test-review` skill | Preserves focused test/AC analysis as a read-only, non-gating workflow rather than a required project agent. |
 | Claude Edit/Write payload fields | Canonical Codex `apply_patch` adapter | Parses `tool_input.command` patch headers. |
-| Claude Stop loop | Codex Stop non-blocking completion advisory | The model decides whether more review/verification is warranted; exact-fingerprint gate state remains visible and cannot be claimed as passed without runtime evidence. |
-| Imperative hook choreography | `[SD0X_STATE]` factual envelope plus managed workflow contract | Runtime owns evidence and safety facts; the model owns path, batching, timing, and depth inside closed Anchors. |
+| Claude Stop loop | No Stop handler | A dirty worktree creates no task obligation. |
+| Imperative hook choreography | Managed guidance and on-demand status | No prompt or post-tool scanning. |
 | Session state in project files | Git metadata runtime state | Keeps loop state out of the worktree. |
 | Review flags | SHA-256 worktree fingerprint gates | Review and verify evidence expires after any edit. |
 | Broad global activation | Project opt-in config | Hooks stay inert until setup creates `.codex/sd0x-dev-flow.json`. |
@@ -34,12 +27,12 @@ Preserve the original engineering invariants, not the original command inventory
 
 ## What Migrated
 
-- Completion guidance through SessionStart, edit, prompt, subagent, and a non-blocking Stop advisory；protected paths、activation failures and unreadable runtime state remain hard failures.
+- Project opt-in protects patches and captures native reviewer events for explicit certification.
 - A Codex-first configurable primary subagent as the sole fingerprint-bound review authority, plus an optional read-only `test-review` skill for test/acceptance analysis.
 - Deterministic verification with project-aware commands and recorded exit-code evidence.
 - Protected-path checks for Codex `apply_patch` operations.
 - Idempotent repository setup that preserves user-authored `AGENTS.md` content.
-- Versioned Anchor/Default/Guidance installation that preserves project guidance, trusts model judgment for reversible work, and lets doctor detect drift.
+- Versioned guidance installation that preserves project guidance, trusts model judgment for reversible work, and lets doctor detect drift.
 - Model-directed continuation guidance plus an explicit user-operated runtime reset.
 - Codex-native request-ticket create/update/batch/status orchestration with a deterministic, query-only feature resolver and conservative completion boundary.
 - A pinned 100-skill shadow inventory plus repository-only source/candidate/distribution audit; staging and pack candidates never enter core discovery.

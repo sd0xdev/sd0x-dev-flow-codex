@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: "Improve a named structural concern while preserving observable behavior and compatibility. Establish regression evidence and complete required review and verification."
+description: "Improve a named structural concern while preserving behavior and checking compatibility."
 ---
 
 # Refactor with Behavioral Proof
@@ -15,7 +15,7 @@ Improve one named structural concern while preserving externally observable beha
 4. Choose coherent edit batches that preserve compatibility surfaces and avoid new product behavior.
 5. Focused checks are appropriate when they discriminate regressions in the chosen batch, reuse valid baseline evidence, and validate affected integrations proportionately.
 6. Inspect the final diff for hidden behavior change, dependency expansion, test weakening, or unrelated churn.
-7. Complete the repository-required review and verification gates before claiming completion.
+7. Choose checks for the affected behavior. Use the read-only review-agent skill for independent inspection when requested or when risk warrants it. Reassess after fixes without an automatic review loop. Report the evidence and any gaps.
 
 ## Result
 

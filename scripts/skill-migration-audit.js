@@ -127,6 +127,10 @@ const ALIAS_CAPABILITY_CANONICAL_OWNER_HISTORY = Object.freeze([
   Object.freeze({
     path: 'docs/features/skill-toolkit-migration/requests/2026-10-03-alias-capability-codex-0-160-0-refresh.md',
     sha256: '321fe61e5d4d545764cd351f13e3e3df0f28a179e5a00fb18be4bac14952475f'
+  }),
+  Object.freeze({
+    path: 'docs/features/skill-toolkit-migration/requests/2026-10-08-alias-capability-codex-0-161-0-refresh.md',
+    sha256: '062c0ebaab2358d016c651243fbd5b4a850da9b2d7d2c506ec23fe0c438a3f82'
   })
 ]);
 const WAVE1_READINESS_PATH = 'migration/evidence/wave1-delivery-readiness.json';

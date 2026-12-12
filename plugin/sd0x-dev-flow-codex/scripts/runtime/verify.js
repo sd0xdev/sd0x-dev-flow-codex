@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { findRepoRoot, snapshot } = require('./worktree');
+const { findRepoRoot, headCommit, snapshot } = require('./worktree');
 const {
   closureVerificationContext,
   evidenceRefOid,
@@ -354,18 +354,20 @@ function execute(spec, root, options = {}) {
 
 function runVerification(cwd = process.cwd(), options = {}) {
   const { root, commands: fullCommands } = detectCommands(cwd);
-  const startingState = refreshState(root);
-  if (!isCurrentPass(startingState, 'review')) {
+  const certify = options.certify === true;
+  const startingState = certify ? refreshState(root) : null;
+  if (certify && !isCurrentPass(startingState, 'review')) {
     throw new Error(
       'Deterministic verification requires a current review pass first'
     );
   }
-  const startingFingerprint = startingState.worktree.fingerprint;
-  const startingProvider = startingState.review_provider;
+  // A clean snapshot is always 'clean', even if a check switches commits.
+  const startingHead = certify ? null : headCommit(root);
+  const startingFingerprint = (startingState?.worktree || snapshot(root)).fingerprint;
   const packagePath = path.join(root, 'package.json');
   const scripts = fs.existsSync(packagePath)
     ? JSON.parse(fs.readFileSync(packagePath, 'utf8')).scripts : null;
-  const closure = typeof scripts?.['check:closure'] === 'string' && scripts['check:closure'].trim()
+  const closure = certify && typeof scripts?.['check:closure'] === 'string' && scripts['check:closure'].trim()
     ? closureVerificationContext(root, startingState,
       fullCommands.map(command => printable(resolveCommand(command)))) : null;
   const commands = closure
@@ -396,14 +398,15 @@ function runVerification(cwd = process.cwd(), options = {}) {
       if (result.exit_code !== 0) break;
     }
   }
-  if (divergentFiles.length > 0 && typeof options.onResult === 'function') {
+  if ((fullCommands.length <= 2 || divergentFiles.length > 0) && typeof options.onResult === 'function') {
     options.onResult(results[0]);
   }
 
   const endingFingerprint = snapshot(root).fingerprint;
+  const headChanged = !certify && headCommit(root) !== startingHead;
   const closureEvidenceChanged = Boolean(closure && evidenceRefOid(root) !== closure.evidence_ref_oid);
   const status = results.every((result) => result.exit_code === 0) &&
-      endingFingerprint === startingFingerprint && !closureEvidenceChanged
+      endingFingerprint === startingFingerprint && !headChanged && !closureEvidenceChanged
     ? 'pass'
     : 'fail';
   const evidence = {
@@ -412,15 +415,17 @@ function runVerification(cwd = process.cwd(), options = {}) {
     commands: results,
     starting_fingerprint: startingFingerprint,
     ending_fingerprint: endingFingerprint,
-    fingerprint_changed: endingFingerprint !== startingFingerprint,
+    fingerprint_changed: endingFingerprint !== startingFingerprint || headChanged,
     recorded_at: new Date().toISOString()
   };
+  // Checks are useful independently. Only explicit certification may write evidence.
+  if (!certify) return { status, evidence };
   const state = recordVerification(
     root,
     status,
     evidence,
     startingFingerprint,
-    startingProvider
+    startingState.review_provider
   );
   return {
     status: state.gates.verify.status,

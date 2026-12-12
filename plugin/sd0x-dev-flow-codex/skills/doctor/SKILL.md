@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: "Diagnose local plugin installation, real hook activation, reviewer configuration and fingerprint-bound gates through the official read-only runtime entrypoint."
+description: "Diagnose plugin installation, managed guidance and optional review evidence on demand."
 ---
 
 # Diagnose the Plugin
@@ -13,9 +13,9 @@ Resolve `<plugin-root>` as two directories above this skill's installed director
 
 `node "<plugin-root>/scripts/runtime/runner.js" '{"entrypoint":"doctor/doctor.js","cwd":"<repository-root>","args":[]}'`
 
-Default mode diagnoses plugin installation, local reload state, runtime metadata, project opt-in, managed guidance, configured primary reviewer, and current gates. The legacy `doctor/claude` routing name is retained only for migration compatibility: Claude review is retired, and a legacy Claude provider fails closed with setup migration guidance. No Claude CLI or authentication check runs.
+Default mode diagnoses installation, local reload state, managed guidance and observed worktree evidence. Missing transcript context limits formal review and does not prevent ordinary work. The legacy `doctor/claude` routing name is retained only for migration compatibility: Claude review is retired, and a legacy Claude provider fails closed with setup migration guidance. No Claude CLI or authentication check runs.
 
-If runtime files pass but hooks do not execute, ask the user to open `/hooks` and trust the current hash. File presence alone never proves hook activation.
+For stale managed guidance, use setup --guidance and start a fresh task. Only patch protection and explicit primary lifecycle events use hooks. If these are needed and unavailable, check /hooks trust. File presence alone never proves activation.
 
 <!-- sd0x-routing-contract:v1 unit=doctor/claude -->
 ```json

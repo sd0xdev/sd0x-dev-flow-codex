@@ -15,8 +15,8 @@ clean verdict cannot establish correctness at the current fingerprint.
   violated invariant, impact-based severity, an actionable recommendation, and
   recurrence protection. Do not expose secrets. Protection can be an existing
   control; it does not require another guard artifact.
-- Any edit requires the configured primary to review the new fingerprint before
-  deterministic verification. Re-evaluate the entire current changed set and fix
+- For formal certification, any edit requires fresh primary review before
+  recording deterministic verification. Re-evaluate the entire current changed set and fix
   impacts; valid contextual knowledge may be reused, stale verdicts may not.
   Prior finding identities are hypotheses to check, not authoritative conclusions.
 - Only runtime-recorded evidence from the configured primary can pass review.
@@ -120,9 +120,8 @@ replacing the reviewer, or clearing an aged ledger does not resolve the obstacle
 A failed reviewer ledger at the same fingerprint requires formal reset before a
 retry. Existing explicit user authorization, including ongoing authorization for
 this recovery, is sufficient; ask only when authority is absent. Reset never
-passes a gate. Corrupt runtime state is quarantined and requires the new
-session activation reported by reset. Fixing remains separate from verification:
-completion requires current configured-primary review followed by deterministic
+passes a gate. Corrupt runtime state is quarantined and requires a new
+explicit round. Formal certification requires current configured-primary review followed by deterministic
 verification at that same fingerprint.
 
 ## Source and Research Context

@@ -10,10 +10,6 @@ const {
   START,
   setup
 } = require('../plugin/sd0x-dev-flow-codex/skills/setup/scripts/setup');
-const {
-  hasSetupDeferral,
-  setupDeferralPath
-} = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/state');
 const { MANAGED_BLOCK } = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/workflow-contract');
 const {
   reviewPlan
@@ -43,7 +39,7 @@ test('setup preserves user guidance and is idempotent', (t) => {
 
   assert.equal(firstContent, secondContent);
   assert.match(firstContent, /Keep this\./);
-  assert.match(firstContent, /sd0x-workflow-contract:v1/);
+  assert.match(firstContent, /sd0x-workflow-contract:v2/);
   assert.ok(firstContent.includes(MANAGED_BLOCK));
   assert.equal(firstContent.split(START).length - 1, 1);
   assert.equal(firstContent.split(END).length - 1, 1);
@@ -51,16 +47,6 @@ test('setup preserves user guidance and is idempotent', (t) => {
   assert.ok(second.results.every((item) => item.status === 'unchanged'));
   assert.equal(first.activation_deferred, true);
   assert.equal(second.activation_deferred, false);
-  assert.equal(first.setup_claim.schema_version, 1);
-  assert.equal(fs.realpathSync(first.setup_claim.root), fs.realpathSync(root));
-  assert.match(first.setup_claim.token, /^[0-9a-f-]{36}$/);
-  assert.equal(second.setup_claim, null);
-  assert.equal(hasSetupDeferral(root), true);
-  assert.ok(
-    fs.realpathSync(setupDeferralPath(root)).startsWith(
-      fs.realpathSync(path.join(root, '.git'))
-    )
-  );
   const codexPrimaryAgent = fs.readFileSync(
     path.join(root, '.codex', 'agents', 'sd0x-codex-primary-reviewer.toml'),
     'utf8'
@@ -169,7 +155,7 @@ test('setup preserves unowned retired agent files', (t) => {
       'preserved');
   }
   assert.equal(repeated.activation_deferred, false);
-  assert.equal(repeated.setup_claim, null);
+  assert.equal('setup_claim' in repeated, false);
 });
 
 test('setup removes retired managed reviewers', (t) => {
@@ -364,23 +350,21 @@ test('public documentation matches the shipped no-ceiling skill inventory', () =
   assert.deepEqual(catalogNames(toolkitSpec, specCatalog), skillNames);
   assert.match(guide, new RegExp(`- ${skillNames.length} 個 skills：`));
   assert.doesNotMatch(guide, /現有(?:[零一二三四五六七八九十百]+|\d+)個 skills/);
-  assert.match(guide, /Auto-loop 沒有固定 round 或 continuation 上限/);
-  assert.match(guide, /reason: reviewer-unavailable/);
   assert.match(guide, /runtime state schema 是 v10/);
   assert.match(guide, /單一 `\.codex\/agents\/\*\.toml`/);
-  assert.doesNotMatch(guide, /Codex-default primary \+ dual Codex reviewers/);
-  assert.match(guide, /continue: true/);
-  assert.match(guide, /failed gate[^\n]+stale ledger[^\n]+保留/);
-  assert.doesNotMatch(guide, /Auto-loop 必須有上限|超限時 escalation|round／continuation semantics/);
-  assert.match(readme, /Stop hook 提供 non-blocking advisory/);
-  assert.match(readme, /模型[^\n]+判斷是否繼續 review 或 verification/);
-  assert.doesNotMatch(readme, /只有同一 fingerprint 的 gates 全數通過才會完成/);
+  for (const doc of [guide, readme]) {
+    assert.match(doc, /setup --guidance/);
+    assert.match(doc, /review-agent/);
+    assert.match(doc, /verify --certify/);
+    assert.doesNotMatch(doc, /Stop hook 提供 non-blocking advisory/);
+  }
+
   const migration = fs.readFileSync(
     path.join(repositoryRoot, 'docs', 'MIGRATION.md'),
     'utf8'
   );
-  assert.match(migration, /non-blocking Stop advisory/);
-  assert.match(migration, /model decides whether to continue/i);
+  assert.match(migration, /No Stop handler/);
+  assert.match(migration, /review timing/i);
   assert.doesNotMatch(migration, /Automation must persist until/);
   assert.doesNotMatch(migration, /primary, implementation, and test agents/i);
   assert.doesNotMatch(migration, /independent implementation and test review/i);

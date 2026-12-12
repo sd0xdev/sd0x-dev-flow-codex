@@ -3791,57 +3791,6 @@ function resolveStatePath(cwd = process.cwd()) {
   return resolveRuntimeMetadataPath(cwd, 'runtime-state.json');
 }
 
-function runtimeStateGeneration(cwd = process.cwd()) {
-  const filePath = resolveStatePath(cwd);
-  try {
-    const bytes = fs.readFileSync(filePath);
-    try {
-      const value = JSON.parse(bytes.toString('utf8'));
-      if (typeof value?.runtime_epoch === 'string' && value.runtime_epoch) {
-        return `epoch:${value.runtime_epoch}`;
-      }
-    } catch {
-      // Bind malformed state to its exact bytes so reset invalidates late markers.
-    }
-    return `bytes:${sha256(bytes)}`;
-  } catch (error) {
-    if (error.code === 'ENOENT') return 'missing';
-    throw error;
-  }
-}
-
-function activationFailurePath(cwd, sessionId) {
-  if (typeof sessionId !== 'string' || !sessionId) return null;
-  const digest = crypto.createHash('sha256').update(sessionId).digest('hex');
-  return resolveRuntimeMetadataPath(
-    cwd,
-    path.join('activation-failures', `${digest}.json`)
-  );
-}
-
-function fallbackActivationFailurePath(cwd, sessionId) {
-  if (typeof sessionId !== 'string' || !sessionId) return null;
-  const digest = crypto.createHash('sha256').update(sessionId).digest('hex');
-  return path.join(
-    findRepoRoot(cwd),
-    '.sd0x',
-    'sd0x-dev-flow-codex',
-    'activation-failures',
-    `${digest}.json`
-  );
-}
-
-function activationFailurePaths(cwd, sessionId) {
-  return [...new Set([
-    activationFailurePath(cwd, sessionId),
-    fallbackActivationFailurePath(cwd, sessionId)
-  ].filter(Boolean))];
-}
-
-function setupDeferralPath(cwd) {
-  return resolveRuntimeMetadataPath(cwd, 'setup-deferral.json');
-}
-
 function closureApplyJournalPath(cwd, recordSha) {
   assertSha256(recordSha, 'closure apply journal record hash');
   return resolveRuntimeMetadataPath(cwd, path.join(
@@ -3913,173 +3862,6 @@ function writeDurableRuntimeMarker(filePath, value) {
 function removeDurableRuntimeMarker(filePath) {
   fs.rmSync(filePath, { force: true });
   fsyncDirectory(path.dirname(filePath));
-}
-
-function writeRuntimeMarker(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const temporary = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  try {
-    fs.writeFileSync(temporary, `${JSON.stringify(value)}\n`, { mode: 0o600 });
-    fs.renameSync(temporary, filePath);
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
-}
-
-function markSessionActivationFailure(
-  cwd,
-  sessionId,
-  runtimeGeneration = runtimeStateGeneration(cwd)
-) {
-  const paths = activationFailurePaths(cwd, sessionId);
-  if (paths.length === 0) return false;
-  let lastError;
-  for (const filePath of paths) {
-    try {
-      writeRuntimeMarker(filePath, {
-        session_id: sessionId,
-        runtime_generation: runtimeGeneration,
-        recorded_at: now()
-      });
-      return true;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError;
-}
-
-function clearSessionActivationFailure(cwd, sessionId) {
-  let existed = false;
-  for (const filePath of activationFailurePaths(cwd, sessionId)) {
-    existed = fs.existsSync(filePath) || existed;
-    fs.rmSync(filePath, { force: true });
-  }
-  return existed;
-}
-
-function clearAllSessionActivationFailures(cwd) {
-  const probeSession = 'sd0x-corrupt-reset-probe';
-  const directories = new Set(activationFailurePaths(cwd, probeSession).map((filePath) =>
-    path.dirname(filePath)
-  ));
-  for (const directory of directories) {
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-function hasSessionActivationFailure(cwd, sessionId, runtimeGeneration) {
-  return activationFailurePaths(cwd, sessionId).some((filePath) => {
-    if (!fs.existsSync(filePath)) return false;
-    if (runtimeGeneration === undefined) return true;
-    try {
-      const marker = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      return marker.runtime_generation === runtimeGeneration;
-    } catch {
-      return false;
-    }
-  });
-}
-
-function markSetupDeferral(cwd, claimToken = crypto.randomUUID()) {
-  if (typeof claimToken !== 'string' || claimToken.length < 16 ||
-      claimToken.length > 200) {
-    throw new Error('Setup deferral requires a valid claim token');
-  }
-  writeRuntimeMarker(setupDeferralPath(cwd), {
-    session_id: null,
-    claim_token: claimToken,
-    recorded_at: now()
-  });
-  return claimToken;
-}
-
-function clearSetupDeferral(cwd) {
-  const filePath = setupDeferralPath(cwd);
-  const existed = fs.existsSync(filePath);
-  fs.rmSync(filePath, { force: true });
-  return existed;
-}
-
-function readSetupDeferral(filePath) {
-  try {
-    const value = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    return value && typeof value === 'object' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function restoreClaimedMarker(filePath, claimed) {
-  if (fs.existsSync(filePath)) {
-    fs.rmSync(claimed, { force: true });
-    return;
-  }
-  fs.renameSync(claimed, filePath);
-}
-
-function hasSetupDeferral(cwd, sessionId) {
-  const filePath = setupDeferralPath(cwd);
-  if (sessionId === undefined) return fs.existsSync(filePath);
-  const marker = readSetupDeferral(filePath);
-  return Boolean(
-    marker && typeof sessionId === 'string' && sessionId &&
-    marker.session_id === sessionId
-  );
-}
-
-function claimSetupDeferral(cwd, sessionId, claimToken) {
-  if (typeof sessionId !== 'string' || !sessionId ||
-      typeof claimToken !== 'string' || !claimToken) return false;
-  const filePath = setupDeferralPath(cwd);
-  const observed = readSetupDeferral(filePath);
-  if (!observed || observed.claim_token !== claimToken ||
-      (observed.session_id && observed.session_id !== sessionId)) {
-    return false;
-  }
-  const claimed = `${filePath}.claimed.${process.pid}.${crypto.randomUUID()}`;
-  try {
-    fs.renameSync(filePath, claimed);
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
-  const marker = readSetupDeferral(claimed);
-  if (!marker || marker.claim_token !== claimToken ||
-      (marker.session_id && marker.session_id !== sessionId)) {
-    restoreClaimedMarker(filePath, claimed);
-    return false;
-  }
-  if (fs.existsSync(filePath)) {
-    fs.rmSync(claimed, { force: true });
-    return false;
-  }
-  writeRuntimeMarker(filePath, {
-    ...marker,
-    session_id: sessionId,
-    claimed_at: now()
-  });
-  fs.rmSync(claimed, { force: true });
-  return true;
-}
-
-function consumeSetupDeferral(cwd, sessionId) {
-  if (typeof sessionId !== 'string' || !sessionId) return false;
-  const filePath = setupDeferralPath(cwd);
-  const claimed = `${filePath}.claimed.${process.pid}.${crypto.randomUUID()}`;
-  try {
-    fs.renameSync(filePath, claimed);
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
-  const marker = readSetupDeferral(claimed);
-  if (!marker || marker.session_id !== sessionId) {
-    restoreClaimedMarker(filePath, claimed);
-    return false;
-  }
-  fs.rmSync(claimed, { force: true });
-  return true;
 }
 
 function assertCurrentStateShape(value, options = {}) {
@@ -4192,6 +3974,9 @@ function assertCurrentStateShape(value, options = {}) {
 
   collection(value.review_agents, 'runtime state.review_agents');
   collection(value.external_review, 'runtime state.external_review');
+  if (value.review_agents.native_session_id != null) {
+    nonEmptyString(value.review_agents.native_session_id, 'native review session');
+  }
   if (!options.legacyProvider && (value.external_review.started.length ||
       value.external_review.completed.length)) {
     throw new Error('Retired external review evidence cannot enter the current runtime');
@@ -4568,14 +4353,18 @@ function applySnapshot(state, worktree) {
   return state;
 }
 
+// Status and doctor project current evidence in memory without changing another task's ledger.
+function observeState(cwd = process.cwd()) {
+  const state = readState(cwd);
+  applySnapshot(state, snapshot(cwd));
+  return applyReviewProvider(state, reviewProvider(cwd));
+}
+
 function refreshState(cwd = process.cwd(), options = {}) {
   const worktree = snapshot(cwd);
   const provider = reviewProvider(cwd);
   return withStateLock(cwd, (state) => {
     if (options.sessionId) {
-      if (state.reset_recovery?.requires_new_session === true) {
-        delete state.reset_recovery;
-      }
       const recordedAt = now();
       const existing = state.sessions.findIndex((entry) =>
         entry.session_id === options.sessionId
@@ -4593,39 +4382,6 @@ function refreshState(cwd = process.cwd(), options = {}) {
     applySnapshot(state, worktree);
     return applyReviewProvider(state, provider);
   });
-}
-
-function recoverSessionActivation(cwd, sessionId) {
-  if (typeof sessionId !== 'string' || !sessionId) return false;
-  const filePath = resolveStatePath(cwd);
-  const lockPath = acquireLock(filePath);
-  try {
-    const generation = runtimeStateGeneration(cwd);
-    if (!hasSessionActivationFailure(cwd, sessionId, generation)) return false;
-    const state = readState(cwd);
-    if (state.reset_recovery?.requires_new_session === true) return false;
-    const worktree = snapshot(cwd);
-    const provider = reviewProvider(cwd);
-    const recordedAt = now();
-    const existing = state.sessions.findIndex((entry) =>
-      entry.session_id === sessionId
-    );
-    const session = {
-      session_id: sessionId,
-      started_at: existing >= 0
-        ? state.sessions[existing].started_at
-        : recordedAt,
-      updated_at: recordedAt
-    };
-    if (existing >= 0) state.sessions[existing] = session;
-    else state.sessions.push(session);
-    applySnapshot(state, worktree);
-    applyReviewProvider(state, provider);
-    writeState(cwd, state);
-    return true;
-  } finally {
-    fs.rmSync(lockPath, { recursive: true, force: true });
-  }
 }
 
 function requiredReviewers(provider) {
@@ -4826,13 +4582,38 @@ function normalizeCommitClosureReviewerResult(cwd, result) {
   return message;
 }
 
-function recordSubagent(cwd, phase, details) {
+// Native events may contribute only to the explicit round opened by this thread.
+// Recheck under the state lock to reject resets, edits and concurrent rounds.
+function recordReviewerEvent(cwd, phase, details) {
+  const session = details.session_id || details.sessionId;
+  if (typeof session !== 'string' || !session || typeof details.agent_id !== 'string' ||
+      !details.agent_id || details.agent_id.startsWith('collaboration:')) return null;
+  const agents = readState(cwd).review_agents;
+  const round = agents.collaboration_round_id;
+  if (!round || agents.native_session_id !== session) return null;
+  return recordSubagent(cwd, phase, details, { round, session });
+}
+
+function recordSubagent(cwd, phase, details, binding = null) {
   if (!['start', 'stop'].includes(phase)) {
     throw new Error(`Unknown subagent phase: ${phase}`);
   }
   const worktree = snapshot(cwd);
   const provider = reviewProvider(cwd);
   return withStateLock(cwd, (state) => {
+    if (binding) {
+      const agents = state.review_agents;
+      const expected = phase === 'start'
+        ? collaborationRoundAgentId(binding.round, details.agent_type)
+        : details.agent_id;
+      if (agents.collaboration_round_id !== binding.round ||
+          agents.native_session_id !== binding.session ||
+          agents.fingerprint !== worktree.fingerprint ||
+          !agents.started.some(entry => entry.agent_id === expected &&
+            entry.agent_type === details.agent_type)) {
+        throw new Error('Reviewer event does not match an active review');
+      }
+    }
     applySnapshot(state, worktree);
     applyReviewProvider(state, provider);
     if (!requiredReviewers(provider).includes(details?.agent_type)) return state;
@@ -4933,7 +4714,9 @@ function recordCollaborationRoundStart(cwd, details) {
     )) {
       throw new Error('A collaboration review round is already active');
     }
+    delete state.reset_recovery;
     state.review_agents.collaboration_round_id = details.round_id;
+    state.review_agents.native_session_id = details.native_session_id || null;
     for (const agentType of requiredReviewers(provider)) {
       const entry = {
         agent_id: collaborationRoundAgentId(
@@ -5193,12 +4976,6 @@ function isCurrentFail(state, gate) {
     value.fingerprint === state.worktree.fingerprint;
 }
 
-function isSessionActive(state, sessionId) {
-  return Boolean(sessionId) && state.sessions.some((entry) =>
-    entry.session_id === sessionId
-  );
-}
-
 function hasOutstandingReviewers(state) {
   return (state.review_agents.fingerprint === state.worktree.fingerprint &&
       state.review_agents.started.length > 0) ||
@@ -5206,7 +4983,7 @@ function hasOutstandingReviewers(state) {
       state.external_review.started.length > 0);
 }
 
-function nextAction(state, options = {}) {
+function certificationAction(state) {
   if (!state.worktree.requires_review) {
     return { action: 'complete', reason: 'worktree-clean' };
   }
@@ -5261,7 +5038,6 @@ function resetState(cwd = process.cwd()) {
         quarantinePath = `${filePath}.corrupt.${Date.now()}.${crypto.randomUUID()}`;
         fs.renameSync(filePath, quarantinePath);
       }
-      clearAllSessionActivationFailures(cwd);
       state = defaultState();
     }
     const reset = defaultState();
@@ -5271,7 +5047,7 @@ function resetState(cwd = process.cwd()) {
     if (quarantinePath) {
       reset.reset_recovery = {
         corrupt_state_quarantined_at: quarantinePath,
-        requires_new_session: true
+        requires_new_round: true
       };
     }
     const written = writeState(cwd, reset);
@@ -5281,24 +5057,36 @@ function resetState(cwd = process.cwd()) {
   }
 }
 
+function nextAction(state, options = {}) {
+  if (options.certify) return certificationAction(state);
+  return { action: 'none', reason: 'model-led' };
+}
+
 function summarize(state, options = {}) {
   const action = nextAction(state, options);
+  // A new reviewer can suspend both passes without changing the fingerprint.
+  // Keep historical evidence in the ledger and show only usable passes here.
+  function currentStatus(gate) {
+    const { status } = state.gates[gate];
+    return status === 'pass' && !isCurrentPass(state, gate) ? 'pending' : status;
+  }
   return {
     fingerprint: state.worktree.fingerprint,
     files: state.worktree.files,
     change_class: !state.worktree.requires_review
       ? 'clean'
       : state.worktree.requires_verify ? 'code-or-config' : 'documentation',
-    requires_review: state.worktree.requires_review,
-    requires_verify: state.worktree.requires_verify,
+    requires_review: Boolean(options.certify && state.worktree.requires_review),
+    requires_verify: Boolean(options.certify && state.worktree.requires_verify),
     review_provider: state.review_provider,
-    review: state.gates.review.status,
-    verify: state.gates.verify.status,
+    review: currentStatus('review'),
+    verify: currentStatus('verify'),
+    certification_reason: certificationAction(state).reason,
     review_agents_completed: state.review_agents.completed.length,
     external_reviews_completed: state.external_review.completed.length,
     active_sessions: state.sessions.length,
     reset_recovery: state.reset_recovery || null,
-    completion_scope: 'worktree-gates',
+    completion_scope: options.certify ? 'worktree-gates' : 'worktree-observation',
     task_completion: 'not-assessed',
     next_action: action.action,
     reason: action.reason
@@ -5308,7 +5096,6 @@ function summarize(state, options = {}) {
 module.exports = {
   EVIDENCE_REF,
   EVIDENCE_SUBJECT_REF_PREFIX,
-  activationFailurePath,
   attestCommitClosureReview,
   auditEvidenceLedger,
   auditPromotionGeneration,
@@ -5317,26 +5104,19 @@ module.exports = {
   applyRequestClosure,
   applySnapshot,
   beginCommitClosureReview,
-  claimSetupDeferral,
-  clearSetupDeferral,
-  clearSessionActivationFailure,
   commitClosureReviewerContext,
   commitClosureReviewIdentity,
   evidenceRefOid,
-  consumeSetupDeferral,
   defaultState,
-  hasSetupDeferral,
-  hasSessionActivationFailure,
   hashPayloadTree,
   latestCompletionEvidence,
   latestEvidenceRecord,
   latestCompletionEvidenceSnapshot,
   isCurrentPass,
-  isSessionActive,
-  markSetupDeferral,
-  markSessionActivationFailure,
   markGate,
+  certificationAction,
   nextAction,
+  observeState,
   canonicalEvidenceBlob,
   canonicalJson,
   closureVerificationContext,
@@ -5349,15 +5129,13 @@ module.exports = {
   recordCollaborationRoundStart,
   recordPromotionEvidence,
   recoverRequestClosure,
+  recordReviewerEvent,
   recordSubagent,
   recordVerification,
-  recoverSessionActivation,
   refreshState,
   resetState,
   resolveRuntimeMetadataPath,
   resolveStatePath,
-  runtimeStateGeneration,
-  setupDeferralPath,
   summarize,
   withEvidenceBatch,
   withStateLock,

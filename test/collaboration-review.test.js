@@ -188,13 +188,14 @@ test('runner and doctor expose missing task context even when no hooks execute',
   const environment = { ...process.env };
   delete environment.CODEX_HOME;
   delete environment.CODEX_THREAD_ID;
+  require('../plugin/sd0x-dev-flow-codex/scripts/runtime/setup').setup(values.root, { mode: 'guidance' });
   const result = await runSkillScript({ cwd: values.root, entrypoint: 'doctor/doctor.js' }, { environment });
-  assert.equal(result.exit_code, 1);
+  assert.equal(result.exit_code, 0);
   const doctor = JSON.parse(result.stdout);
-  assert.equal(doctor.ok, false);
+  assert.equal(doctor.ok, true);
   assert.deepEqual(doctor.review_context.missing, ['CODEX_HOME', 'CODEX_THREAD_ID']);
-  assert.equal(doctor.checks.find((check) => check.check === 'review-session-context').ok, false);
-  assert.match(result.stderr, /context.*codex_home.*thread_id/);
+  assert.equal(doctor.review_context.available, false);
+  assert.equal(result.stderr, '');
   const round = await runSkillScript({ cwd: values.root, entrypoint: 'review/round.js', args: ['begin'] }, { environment });
   assert.equal(JSON.parse(round.stdout).context.reason, 'session-context-missing');
   assert.match(round.stderr, /With hooks disabled, transcript evidence is required/);
@@ -869,7 +870,7 @@ test('a new collaboration round suspends an existing review pass', (t) => {
   const state = readState(values.root);
   assert.equal(isCurrentPass(state, 'review'), false);
   assert.equal(state.review_agents.started.length, 1);
-  assert.deepEqual(nextAction(state), {
+  assert.deepEqual(nextAction(state, { certify: true }), {
     action: 'review',
     reason: 'review-in-progress'
   });

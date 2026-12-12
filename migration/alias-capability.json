@@ -1,17 +1,17 @@
 {
   "schema_version": 2,
   "decision": "mapping-only",
-  "codex_version": "codex-cli 0.161.0",
+  "codex_version": "codex-cli 0.177.3",
   "registry_mechanism": null,
   "alias": "r4-alias-probe",
   "manual_invocation": true,
   "auto_route_excluded": false,
   "registry_dump_path": "migration/evidence/alias-registry-dump.json",
-  "registry_dump_hash": "71dbb9af6aad064f9f158da5d78f1bf750966849723cdf250870cc9e176b70ba",
+  "registry_dump_hash": "6f3988eb41654325bd9ef81d8d73d1dde70a244ade7f61605dff817832ceb3d4",
   "fixture_manifest_path": "test/fixtures/alias-capability/plugin/.codex-plugin/plugin.json",
   "fixture_manifest_hash": "7834bc05d6cb26d033604afe7c1b9b7ff2448bca48d939946b2b9474107c3ad2",
-  "plugin_fingerprint": "93021518d0e7ff27ee757bb925d2a0dc058da325dbb0376e1b29ed29acdaf077",
-  "owner_request_path": "docs/features/skill-toolkit-migration/requests/2026-10-08-alias-capability-codex-0-161-0-refresh.md",
+  "plugin_fingerprint": "26a243c8fd00fbd4b296f47010cba40fee2d9aa9cf6bca4abf4be13153a7548b",
+  "owner_request_path": "docs/features/skill-toolkit-migration/requests/2026-12-12-alias-capability-codex-0-177-3-refresh.md",
   "owner_history": [
     {
       "path": "docs/features/skill-toolkit-migration/requests/2026-07-10-skill-alias-capability-r4.md",
@@ -48,6 +48,10 @@
     {
       "path": "docs/features/skill-toolkit-migration/requests/2026-10-03-alias-capability-codex-0-160-0-refresh.md",
       "sha256": "321fe61e5d4d545764cd351f13e3e3df0f28a179e5a00fb18be4bac14952475f"
+    },
+    {
+      "path": "docs/features/skill-toolkit-migration/requests/2026-10-08-alias-capability-codex-0-161-0-refresh.md",
+      "sha256": "062c0ebaab2358d016c651243fbd5b4a850da9b2d7d2c506ec23fe0c438a3f82"
     }
   ],
   "reproduce_argv": [
@@ -55,6 +59,6 @@
     "CODEX_HOME=$PWD/.codex-dev-home codex app-server generate-json-schema --experimental --out <temporary-directory>",
     "CODEX_HOME=$PWD/.codex-dev-home npm run migration:alias:probe"
   ],
-  "tested_at": "2026-10-08T04:21:19.791Z",
+  "tested_at": "2026-12-12T07:40:00.121Z",
   "rationale": "Codex supports explicit and implicit skill invocation, but its versioned registry schema exposes no flag or API that preserves explicit invocation while excluding a skill from implicit routing. Prompt sampling cannot close that proof gap."
 }

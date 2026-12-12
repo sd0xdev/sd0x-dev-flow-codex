@@ -2,26 +2,19 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const {
-  activationFailurePath,
-  claimSetupDeferral,
-  clearSessionActivationFailure,
   defaultState,
-  hasSessionActivationFailure,
   markGate,
-  markSetupDeferral,
-  markSessionActivationFailure,
-  nextAction,
+  certificationAction,
   readState,
-  recoverSessionActivation,
   recordSubagent,
   refreshState,
   resetState,
   resolveStatePath,
-  setupDeferralPath
 } = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/state');
 const { runVerification } = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/verify');
 const {
@@ -144,7 +137,7 @@ test('inactive primary reviewers cannot alter provider-scoped gate evidence', (t
     recordCleanCodexReviewers(root, `${provider}-active`);
 
     let state = markGate(root, 'review', 'pass', reviewEvidence(provider));
-    state = runVerification(root).state;
+    state = runVerification(root, { certify: true }).state;
     const reviewerEvidence = structuredClone(state.review_agents);
     const gates = structuredClone(state.gates);
     const inactivePrimary = provider === 'codex'
@@ -164,7 +157,7 @@ test('inactive primary reviewers cannot alter provider-scoped gate evidence', (t
     state = readState(root);
     assert.deepEqual(state.review_agents, reviewerEvidence);
     assert.deepEqual(state.gates, gates);
-    assert.deepEqual(nextAction(state), {
+    assert.deepEqual(certificationAction(state), {
       action: 'complete',
       reason: 'all-required-gates-pass'
     });
@@ -235,7 +228,7 @@ test('late native primary findings revoke passed review and verification gates',
   recordCleanCodexReviewers(root, 'late-codex');
 
   markGate(root, 'review', 'pass', reviewEvidence());
-  let state = runVerification(root).state;
+  let state = runVerification(root, { certify: true }).state;
   assert.equal(state.gates.verify.status, 'pass');
 
   recordSubagent(root, 'start', {
@@ -251,7 +244,7 @@ test('late native primary findings revoke passed review and verification gates',
   assert.equal(state.gates.review.status, 'fail');
   assert.equal(state.gates.verify.status, 'pending');
   assert.deepEqual(state.review_agents.started, []);
-  assert.deepEqual(nextAction(state), {
+  assert.deepEqual(certificationAction(state), {
     action: 'review',
     reason: 'review-findings-remain'
   });
@@ -263,35 +256,10 @@ test('ordinary edits before a gate remain reviewable', (t) => {
   refreshState(root);
   fs.writeFileSync(path.join(root, 'app.js'), 'module.exports = 4;\n');
   const state = refreshState(root);
-  assert.deepEqual(nextAction(state), {
+  assert.deepEqual(certificationAction(state), {
     action: 'review',
     reason: 'review-required'
   });
-});
-
-test('an invalid setup nonce is rejected before the marker is renamed', (t) => {
-  const root = createChangedRepo();
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const token = markSetupDeferral(root);
-  const markerPath = setupDeferralPath(root);
-  const originalRename = fs.renameSync;
-  let markerRenames = 0;
-  fs.renameSync = (source, destination) => {
-    if (source === markerPath) markerRenames += 1;
-    return originalRename(source, destination);
-  };
-  try {
-    assert.equal(claimSetupDeferral(
-      root,
-      'unrelated-session',
-      '00000000-0000-4000-8000-000000000000'
-    ), false);
-  } finally {
-    fs.renameSync = originalRename;
-  }
-
-  assert.equal(markerRenames, 0);
-  assert.equal(claimSetupDeferral(root, 'setup-session', token), true);
 });
 
 test('docs-only work completes after review without a verification gate', (t) => {
@@ -308,7 +276,7 @@ test('docs-only work completes after review without a verification gate', (t) =>
   state = markGate(root, 'review', 'pass', reviewEvidence());
 
   assert.equal(state.gates.verify.status, 'pending');
-  assert.deepEqual(nextAction(state), {
+  assert.deepEqual(certificationAction(state), {
     action: 'complete',
     reason: 'all-required-gates-pass'
   });
@@ -320,7 +288,7 @@ test('review loop remains active across arbitrarily many failed fingerprints', (
   refreshState(root);
   for (let index = 0; index < 20; index += 1) {
     let state = markGate(root, 'review', 'fail', { findings: 1 });
-    assert.deepEqual(nextAction(state), {
+    assert.deepEqual(certificationAction(state), {
       action: 'review',
       reason: 'review-findings-remain'
     });
@@ -329,7 +297,7 @@ test('review loop remains active across arbitrarily many failed fingerprints', (
       `module.exports = ${index + 3};\n`
     );
     state = refreshState(root);
-    assert.deepEqual(nextAction(state), {
+    assert.deepEqual(certificationAction(state), {
       action: 'review',
       reason: 'review-required'
     });
@@ -354,7 +322,7 @@ test('reviewer infrastructure failures require user action without completing', 
     summary: 'custom reviewer identities were unavailable'
   });
 
-  assert.deepEqual(nextAction(state), {
+  assert.deepEqual(certificationAction(state), {
     action: 'review',
     reason: 'reviewer-unavailable'
   });
@@ -376,7 +344,7 @@ test('new sessions preserve reviewer-failure gates and stale ledgers', (t) => {
     summary: 'native reviewer unavailable'
   });
   let state = refreshState(nativeRoot, { sessionId: 'native-after-restart' });
-  assert.equal(nextAction(state).reason, 'reviewer-unavailable');
+  assert.equal(certificationAction(state).reason, 'reviewer-unavailable');
   assert.equal(state.gates.review.status, 'fail');
   assert.equal(state.review_agents.started.length, 1);
 
@@ -389,7 +357,7 @@ test('reset clears gate evidence, preserves sessions, and requires review again'
   recordCleanCodexReviewers(root, 'before-reset');
 
   markGate(root, 'review', 'pass', reviewEvidence());
-  const beforeReset = runVerification(root).state;
+  const beforeReset = runVerification(root, { certify: true }).state;
   assert.equal(beforeReset.gates.review.status, 'pass');
   assert.equal(beforeReset.gates.verify.status, 'pass');
   assert.ok(beforeReset.gates.verify.evidence.commands.length > 0);
@@ -415,7 +383,7 @@ test('reset clears gate evidence, preserves sessions, and requires review again'
   assert.deepEqual(state.sessions.map((entry) => entry.session_id), [
     'reset-session'
   ]);
-  assert.deepEqual(nextAction(state, { sessionId: 'reset-session' }), {
+  assert.deepEqual(certificationAction(state, { sessionId: 'reset-session' }), {
     action: 'review',
     reason: 'review-required'
   });
@@ -431,7 +399,7 @@ test('reset clears gate evidence, preserves sessions, and requires review again'
   );
 });
 
-test('reset quarantines corrupt runtime state and requires a new session', (t) => {
+test('reset quarantines corrupt runtime state and requires a new review round', (t) => {
   const root = createChangedRepo('codex');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   refreshState(root, { sessionId: 'untrusted-session' });
@@ -444,7 +412,7 @@ test('reset quarantines corrupt runtime state and requires a new session', (t) =
   assert.deepEqual(state.sessions, []);
   assert.equal(state.gates.review.status, 'pending');
   assert.equal(state.worktree.requires_review, true);
-  assert.equal(state.reset_recovery.requires_new_session, true);
+  assert.equal(state.reset_recovery.requires_new_round, true);
   assert.match(state.reset_recovery.corrupt_state_quarantined_at, /\.corrupt\./);
   assert.equal(
     fs.readFileSync(state.reset_recovery.corrupt_state_quarantined_at, 'utf8'),
@@ -452,11 +420,10 @@ test('reset quarantines corrupt runtime state and requires a new session', (t) =
   );
   assert.deepEqual(readState(root).reset_recovery, state.reset_recovery);
 
-  const activated = refreshState(root, { sessionId: 'recovered-session' });
-  assert.equal(activated.reset_recovery, undefined);
-  assert.deepEqual(activated.sessions.map((entry) => entry.session_id), [
-    'recovered-session'
-  ]);
+  assert.equal(refreshState(root).reset_recovery.requires_new_round, true);
+  require('../plugin/sd0x-dev-flow-codex/scripts/runtime/collaboration')
+    .beginCollaborationReview(root, { env: {} });
+  assert.equal(readState(root).reset_recovery, undefined);
 });
 
 test('reviewer stops without terminal output do not satisfy review', (t) => {
@@ -481,13 +448,23 @@ test('aged Codex reviewer starts block until their exact terminal result', (t) =
   recordCleanCodexReviewers(root, 'before-aged-start');
 
   markGate(root, 'review', 'pass', reviewEvidence());
-  let state = runVerification(root).state;
-  assert.equal(nextAction(state).action, 'complete');
+  let state = runVerification(root, { certify: true }).state;
+  assert.equal(certificationAction(state).action, 'complete');
+  const observe = () => JSON.parse(execFileSync(process.execPath, [
+    require.resolve('../plugin/sd0x-dev-flow-codex/skills/remind/scripts/status.js')
+  ], { cwd: root, encoding: 'utf8' }));
+  const passed = observe();
+  assert.deepEqual([passed.review, passed.verify], ['pass', 'pass']);
   recordSubagent(root, 'start', {
     agent_id: 'aged-codex-reviewer',
     agent_type: 'sd0x_codex_primary_reviewer'
   });
-  assert.equal(nextAction(readState(root)).reason, 'review-in-progress');
+  assert.equal(certificationAction(readState(root)).reason, 'review-in-progress');
+  const active = observe();
+  assert.equal(active.next_action, 'none');
+  assert.equal(active.certification_reason, 'review-in-progress');
+  assert.deepEqual([active.review, active.verify], ['pending', 'pending']);
+  assert.equal(readState(root).gates.review.status, 'pass');
   const statePath = resolveStatePath(root);
   const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   persisted.review_agents.started[0].recorded_at = '2000-01-01T00:00:00.000Z';
@@ -495,7 +472,7 @@ test('aged Codex reviewer starts block until their exact terminal result', (t) =
 
   state = readState(root);
   assert.equal(state.review_agents.started.length, 1);
-  assert.equal(nextAction(state).reason, 'review-in-progress');
+  assert.equal(certificationAction(state).reason, 'review-in-progress');
   state = recordSubagent(root, 'stop', {
     agent_id: 'aged-codex-reviewer',
     agent_type: 'sd0x_codex_primary_reviewer',
@@ -503,7 +480,11 @@ test('aged Codex reviewer starts block until their exact terminal result', (t) =
   });
   assert.equal(state.gates.review.status, 'fail');
   assert.equal(state.gates.verify.status, 'pending');
-  assert.equal(nextAction(state).reason, 'review-findings-remain');
+  assert.equal(certificationAction(state).reason, 'review-findings-remain');
+  const failed = observe();
+  assert.equal(failed.next_action, 'none');
+  assert.equal(failed.certification_reason, 'review-findings-remain');
+  assert.deepEqual([failed.review, failed.verify], ['fail', 'pending']);
 });
 
 test('reviewer result is discarded when the fingerprint changes after start', (t) => {
@@ -571,7 +552,7 @@ test('completed gates remain complete when obsolete retry counters are present',
     started_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   }];
-  assert.deepEqual(nextAction(state, { sessionId: 'limited' }), {
+  assert.deepEqual(certificationAction(state, { sessionId: 'limited' }), {
     action: 'complete',
     reason: 'all-required-gates-pass'
   });
@@ -658,7 +639,7 @@ test('schema v4 migration invalidates pre-provider evidence and removes exhauste
   assert.equal('iteration' in state, false);
   assert.equal('continuations' in state.sessions[0], false);
   assert.equal(state.gates.review.status, 'pending');
-  assert.deepEqual(nextAction(state, { sessionId: 'v4-session' }), {
+  assert.deepEqual(certificationAction(state, { sessionId: 'v4-session' }), {
     action: 'review',
     reason: 'review-required'
   });
@@ -747,38 +728,6 @@ test('state lock immediately reclaims a dead owner', (t) => {
   assert.equal(state.schema_version, 10);
   assert.equal(state.sessions[0].session_id, 'session-after-crash');
   assert.equal(fs.existsSync(lockPath), false);
-});
-
-test('session activation failure markers stay in runtime metadata', (t) => {
-  const root = createChangedRepo();
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const markerPath = activationFailurePath(root, 'failed-session');
-
-  assert.equal(markSessionActivationFailure(root, 'failed-session'), true);
-  assert.ok(
-    fs.realpathSync(markerPath).startsWith(
-      fs.realpathSync(path.join(root, '.git'))
-    )
-  );
-  assert.equal(hasSessionActivationFailure(root, 'failed-session'), true);
-  assert.equal(clearSessionActivationFailure(root, 'failed-session'), true);
-  assert.equal(hasSessionActivationFailure(root, 'failed-session'), false);
-});
-
-test('activation recovery rejects a marker from a pre-reset generation', (t) => {
-  const root = createChangedRepo('codex');
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  refreshState(root, { sessionId: 'trusted-session' });
-  const generation = require('../plugin/sd0x-dev-flow-codex/scripts/runtime/state')
-    .runtimeStateGeneration(root);
-  resetState(root);
-  markSessionActivationFailure(root, 'late-old-session', generation);
-
-  assert.equal(recoverSessionActivation(root, 'late-old-session'), false);
-  assert.equal(
-    readState(root).sessions.some((entry) => entry.session_id === 'late-old-session'),
-    false
-  );
 });
 
 test('review pass rejects terminal reviewer findings', (t) => {
